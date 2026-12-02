@@ -47,3 +47,45 @@ it("isolates locally declared stores while retaining store resources for the app
   expect(ownerCleanup).toHaveBeenCalledTimes(2);
   expect(storeCleanup).toHaveBeenCalledTimes(2);
 });
+
+it("characterizes local store lifetime across a parent update", () => {
+  const parentStore = store({ state: { label: "before" } });
+
+  function LocalCounter() {
+    const local = store({ state: { count: 0 } });
+    const View = component(
+      ({ $, state }) => (
+        <button onClick={() => $.count.set((count) => count + 1)}>
+          {state.count}
+        </button>
+      ),
+      [local],
+    );
+    return <View />;
+  }
+
+  const Parent = component(
+    ({ $, state }) => (
+      <section>
+        <span>{state.label}</span>
+        <LocalCounter />
+        <button onClick={() => $.label.set("after")}>Update parent</button>
+      </section>
+    ),
+    [parentStore],
+  );
+  const host = document.createElement("div");
+  const app = createApp();
+  const root = app.render(<Parent />, host, { schedule: "manual" });
+
+  host.querySelector("button")?.click();
+  root.flush();
+  expect(host.querySelector("button")?.textContent).toBe("1");
+
+  host.querySelectorAll("button")[1]?.click();
+  root.flush();
+  expect(host.querySelector("span")?.textContent).toBe("after");
+  expect(host.querySelector("button")?.textContent).toBe("0");
+
+  app.dispose();
+});

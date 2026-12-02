@@ -11,9 +11,10 @@ keeps its existing API and release line while the new renderer is tested.
 The first integration test confirms that a `store()` descriptor created
 inside a component isolates instances, but its resolved store and lifecycle
 cleanup remain app-owned after that component's root is disposed. Scroll DOM
-resources therefore use component `onCleanup()` for now; per-instance store
-ownership is a `nexus-dom` integration question to resolve before porting
-the main component.
+resources therefore use component `onCleanup()` for now. A tracked parent
+update also replaces a plain child boundary and recreates its local store,
+resetting its state. Per-instance store ownership and retention across normal
+parent updates must be resolved before porting the main component.
 
 ## Documentation UI contract
 

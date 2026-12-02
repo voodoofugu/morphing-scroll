@@ -21,10 +21,12 @@ each mounted instance. This isolates two scrolls in the same app.
 
 The resolved store still belongs to the app: its `setup` and `mount` cleanup
 runs at `app.dispose()`, even when the component root has already been
-disposed. Component `onCleanup()` runs at root disposal. Keep scroll DOM
-resources on the component owner until `nexus-dom` supports component-owned
-stores, or another ownership pattern is proved to work without retaining
-disposed scroll instances.
+disposed. Component `onCleanup()` runs at root disposal. A parent tracked
+component update also replaces the plain child component boundary, recreating
+its locally declared descriptor and resetting its state. Keep scroll DOM
+resources on the component owner, but do not use this local descriptor pattern
+for scroll position until `nexus-dom` supports state that survives normal
+parent updates and is disposed with the child owner.
 
 ## Port order
 
