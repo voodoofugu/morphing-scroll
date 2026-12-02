@@ -1,7 +1,8 @@
 # morphing-scroll-nexus-dom
 
-A `nexus-dom` renderer for Morphing Scroll. Version 0.1 covers fixed-size
-objects on one scroll axis. It has a smaller API than `morphing-scroll` 3.x.
+A `nexus-dom` renderer for Morphing Scroll. Version 0.1 covers one-axis native
+scrolling, fixed-size virtualization, and naturally sized objects. It has a
+smaller API than `morphing-scroll` 3.x.
 
 ## Installation
 
@@ -21,6 +22,11 @@ transform for `nexus-dom`:
   }
 }
 ```
+
+Run the local browser playground with `npm run playground` from this package
+directory. It exercises static and reactive lists, virtual rendering,
+horizontal wheel scrolling, responsive sizing, and both trackers against the
+local `nexus-dom` build.
 
 ## Example
 
@@ -61,14 +67,28 @@ scroll object, and fragments and arrays are flattened.
 `render="virtual"` mounts only objects near the viewport and keeps
 overlapping rows mounted as the window moves. Use
 `render={{ mode: "virtual", rootMargin: 100 }}` to mount objects before they
-reach the viewport.
+reach the viewport. Virtual rendering requires a numeric object size along
+the scroll axis.
+
+For page content with a natural height, omit `objects` and put one JSX object
+inside a parent with a defined size:
+
+```tsx
+<MorphScroll size="auto">
+  <main>Long page content</main>
+</MorphScroll>
+```
+
+The default object size is `["full", "auto"]` for vertical scrolling and
+`["auto", "full"]` for horizontal scrolling. Naturally sized objects use
+normal CSS flow, including reactive `items` lists.
 
 ## API
 
 | Prop | Type | Meaning |
 | --- | --- | --- |
-| `size` | `number \| [x, y]` | Required viewport size in pixels. |
-| `objects.size` | `number \| [x, y]` | Required fixed object size in pixels. |
+| `size` | `number \| [x, y] \| "auto"` | Required viewport size. `"auto"` fills a parent with a defined size. |
+| `objects.size` | `number \| [x, y]` | Object size. `"full"` fills the viewport across the axis; `"auto"` takes natural content size along it. Defaults to a full cross axis and auto scroll axis. |
 | `objects.gap` | `number \| [x, y]` | Space between objects. Default `0`. |
 | `items` | `LiveValue<readonly { id: string \| number }[]>` | Reactive list, used with `renderItem`. |
 | `renderItem` | `(item, index) => JSX` | Renders one live list item. |
@@ -92,7 +112,8 @@ pass `items={$.items}` and `renderItem` instead. A tracked parent update
 can remount the scroll DOM in either mode, although the scroll position is
 restored.
 
-Measured sizes, `size="auto"`, hybrid scrolling, lazy rendering, sliders,
+Measured layout for virtual objects, `"firstChild"` sizing, hybrid scrolling,
+lazy rendering, sliders,
 drag gestures, custom bars, arrows, edges, loops, and the other 3.x controls
 are not implemented. This version uses the browser's native scrolling and
 scrollbar.

@@ -8,8 +8,10 @@ It is not a drop-in replacement for the React component.
 2. Replace React children with Nexus DOM JSX. For a changing list, pass
    `items={$.items}` from a Nexus DOM store and a `renderItem` function.
    Each item needs a unique string or number `id`.
-3. Supply numeric `size` and `objects.size`. The `"auto"`,
-   `"firstChild"`, and `"full"` size modes are not available yet.
+3. Use `size="auto"` when the parent has a defined size. Omit `objects` for
+   naturally sized page content, or use `objects.size` with `"full"` across
+   the axis and `"auto"` along it. Virtual rendering still needs a numeric
+   size along the axis. `"firstChild"` sizing is not available yet.
 4. Review the [current limits](./README.md#current-limits) before moving a
    3.x use case that depends on controls, gestures, pages, or loops.
 

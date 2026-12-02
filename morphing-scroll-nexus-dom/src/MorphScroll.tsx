@@ -2,15 +2,16 @@ import { component, onCleanup, store, type LiveValue, type Renderable, type VNod
 import placeUniformObjects from "../../src/helpers/placeUniformObjects";
 
 type Vec2 = [x: number, y: number];
+type ObjectDimension = number | "full" | "auto";
 
 type IdentifiedItem = { id: string | number };
 
 type BaseProps = {
   className?: string;
   direction?: "x" | "y";
-  size: number | Vec2;
-  objects: {
-    size: number | Vec2;
+  size: number | Vec2 | "auto";
+  objects?: {
+    size?: number | [x: ObjectDimension, y: ObjectDimension];
     gap?: number | Vec2;
   };
   render?: "virtual" | { mode: "virtual"; rootMargin?: number };
@@ -59,10 +60,7 @@ const objectChildren = (children: Renderable): VNode[] => {
   return result;
 };
 
-/**
- * Fixed-size scroll slice. Layout uses the same uniform placement algorithm
- * as the React renderer; further modes will be added against behavior tests.
- */
+/** Fixed-size object scrolling with the shared uniform placement algorithm. */
 export function MorphScroll<Item extends IdentifiedItem>({
   className,
   children,
@@ -78,9 +76,6 @@ export function MorphScroll<Item extends IdentifiedItem>({
   if (size === undefined) {
     throw new Error("MorphScroll size is required.");
   }
-  if (!objects || objects.size === undefined) {
-    throw new Error("MorphScroll objects.size is required.");
-  }
   if (direction !== "x" && direction !== "y") {
     throw new Error('MorphScroll 0.1 supports direction "x" or "y".');
   }
@@ -90,18 +85,38 @@ export function MorphScroll<Item extends IdentifiedItem>({
   if (liveItems && !renderItem) {
     throw new Error("MorphScroll renderItem is required when items is provided.");
   }
-  const [width, height] = pair(size);
-  const [objectWidth, objectHeight] = pair(objects.size);
-  const [gapX, gapY] = pair(objects.gap ?? 0);
+  const autoSize = size === "auto";
+  const [width, height] = autoSize ? [0, 0] : pair(size);
+  const requestedObjectSize = objects?.size ?? (direction === "x"
+    ? ["auto", "full"] as const
+    : ["full", "auto"] as const);
+  const [widthOption, heightOption] = typeof requestedObjectSize === "number"
+    ? [requestedObjectSize, requestedObjectSize]
+    : requestedObjectSize;
+  const fullWidth = widthOption === "full";
+  const fullHeight = heightOption === "full";
+  const autoWidth = widthOption === "auto";
+  const autoHeight = heightOption === "auto";
+  const flowLayout = direction === "x" ? autoWidth : autoHeight;
+  const objectWidth = typeof widthOption === "number" ? widthOption : 0;
+  const objectHeight = typeof heightOption === "number" ? heightOption : 0;
+  const [gapX, gapY] = pair(objects?.gap ?? 0);
   const [initialX, initialY] = pair(initialPosition);
-  if (![width, height, objectWidth, objectHeight].every((value) => Number.isFinite(value) && value > 0)) {
-    throw new Error("MorphScroll size and objects.size must contain positive pixel values.");
+  if ((direction === "x" && fullWidth) || (direction === "y" && fullHeight)) {
+    throw new Error('MorphScroll objects.size "full" is supported only across the scroll axis.');
+  }
+  if ((direction === "x" && autoHeight) || (direction === "y" && autoWidth)) {
+    throw new Error('MorphScroll objects.size "auto" is supported only along the scroll axis.');
+  }
+  if (![widthOption, heightOption].every((value) => value === "full" || value === "auto" || Number.isFinite(value) && value > 0) ||
+      (!autoSize && ![width, height].every((value) => Number.isFinite(value) && value > 0))) {
+    throw new Error('MorphScroll requires positive pixel sizes; size may be "auto", and objects.size may use "full" or "auto".');
   }
   if (![gapX, gapY, initialX, initialY].every(Number.isFinite)) {
     throw new Error("MorphScroll gap and initialPosition must contain finite pixel values.");
   }
   const items = liveItems ? [] : objectChildren(children);
-  const boxes = placeUniformObjects({
+  const boxes = flowLayout ? [] : placeUniformObjects({
     total: items.length,
     direction,
     order: direction === "x" ? "column" : "row",
@@ -111,14 +126,21 @@ export function MorphScroll<Item extends IdentifiedItem>({
     gap: [gapY, gapX],
   });
   const last = boxes[boxes.length - 1];
-  const contentWidth = direction === "x" ? (last?.right ?? 0) : Math.max(width, objectWidth);
-  const contentHeight = direction === "y" ? (last?.bottom ?? 0) : Math.max(height, objectHeight);
+  const contentWidth = direction === "x"
+    ? flowLayout ? "max-content" : `${last?.right ?? 0}px`
+    : fullWidth ? "100%" : `${objectWidth}px`;
+  const contentHeight = direction === "y"
+    ? flowLayout ? "max-content" : `${last?.bottom ?? 0}px`
+    : fullHeight ? "100%" : `${objectHeight}px`;
   const virtual = render === "virtual" ? { rootMargin: 0 } : render;
   const rootMargin = virtual?.rootMargin ?? 0;
   if (!Number.isFinite(rootMargin) || rootMargin < 0) {
     throw new Error("MorphScroll render.rootMargin must be a non-negative pixel value.");
   }
   const step = direction === "x" ? objectWidth + gapX : objectHeight + gapY;
+  if (virtual && flowLayout) {
+    throw new Error('MorphScroll virtual rendering requires a numeric objects.size along the scroll axis.');
+  }
   if (virtual && step <= 0) {
     throw new Error("MorphScroll virtual rendering requires a positive object step.");
   }
@@ -139,10 +161,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
     }
     return list;
   };
-  const visibleAt = (position: number): (string | number)[] => {
+  const visibleAt = (position: number, viewportSize: number): (string | number)[] => {
     if (!virtual && !liveItems) return [];
     const list = liveItems ? liveList() : undefined;
-    const viewportSize = direction === "x" ? width : height;
     const first = virtual ? Math.max(0, Math.floor((position - rootMargin) / step)) : 0;
     const end = virtual
       ? Math.min(list?.length ?? items.length, Math.ceil((position + viewportSize + rootMargin) / step))
@@ -159,7 +180,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
       top: initialY,
       maxX: 0,
       maxY: 0,
-      visible: visibleAt(direction === "x" ? initialX : initialY) as readonly (string | number)[],
+      visible: visibleAt(direction === "x" ? initialX : initialY, direction === "x" ? width : height) as readonly (string | number)[],
     },
     acts: ({ set }) => ({
       report(position: { left: number; top: number; maxX: number; maxY: number; visible: readonly (string | number)[] }) {
@@ -176,7 +197,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
     previousVisible: readonly (string | number)[],
     set: (next: { left: number; top: number; maxX: number; maxY: number; visible: readonly (string | number)[] }) => void,
   ) => {
-    const nextVisible = visibleAt(direction === "x" ? element.scrollLeft : element.scrollTop);
+    const nextVisible = visibleAt(
+      direction === "x" ? element.scrollLeft : element.scrollTop,
+      direction === "x" ? element.clientWidth || width : element.clientHeight || height,
+    );
     const visible = nextVisible.length === previousVisible.length &&
       nextVisible.every((index, offset) => index === previousVisible[offset])
       ? previousVisible
@@ -201,16 +225,17 @@ export function MorphScroll<Item extends IdentifiedItem>({
   });
 
   const draw = (child: VNode, index: number) => {
-    const box = boxes[index]!;
+    const box = boxes[index];
     return (
       <div
         className="ms-object-box"
         ms-child={index + 1}
         style={{
-          position: "absolute",
-          width: `${objectWidth}px`,
-          height: `${objectHeight}px`,
-          transform: `translate(${box.left}px, ${box.top}px)`,
+          position: flowLayout ? "relative" : "absolute",
+          width: fullWidth ? "100%" : autoWidth ? "max-content" : `${objectWidth}px`,
+          height: fullHeight ? "100%" : autoHeight ? "max-content" : `${objectHeight}px`,
+          flex: flowLayout ? "none" : undefined,
+          transform: box ? `translate(${box.left}px, ${box.top}px)` : undefined,
         }}
       >
         {child}
@@ -233,14 +258,20 @@ export function MorphScroll<Item extends IdentifiedItem>({
       lastItem = liveList()[indexes.get(id) ?? lastIndex] ?? lastItem;
       return lastItem;
     });
+    const flowStyle = {
+      position: "relative",
+      width: fullWidth ? "100%" : autoWidth ? "max-content" : `${objectWidth}px`,
+      height: fullHeight ? "100%" : autoHeight ? "max-content" : `${objectHeight}px`,
+      flex: "none",
+    };
     return (
       <div
         className="ms-object-box"
         ms-child={index.map((value) => value + 1)}
-        style={index.map((value) => ({
+        style={flowLayout ? flowStyle : index.map((value) => ({
           position: "absolute",
-          width: `${objectWidth}px`,
-          height: `${objectHeight}px`,
+          width: fullWidth ? "100%" : `${objectWidth}px`,
+          height: fullHeight ? "100%" : `${objectHeight}px`,
           transform: direction === "x"
             ? `translate(${value * step}px, 0px)`
             : `translate(0px, ${value * step}px)`,
@@ -253,14 +284,28 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const wrapperStyle = liveItems
     ? liveItems.map((list) => ({
         position: "relative",
-        width: `${direction === "x" ? Math.max(0, list.length * step - gapX) : Math.max(width, objectWidth)}px`,
-        height: `${direction === "y" ? Math.max(0, list.length * step - gapY) : Math.max(height, objectHeight)}px`,
+        display: flowLayout ? "flex" : undefined,
+        flexDirection: flowLayout ? direction === "x" ? "row" : "column" : undefined,
+        gap: flowLayout ? `${direction === "x" ? gapX : gapY}px` : undefined,
+        width: direction === "x" ? flowLayout ? "max-content" : `${Math.max(0, list.length * step - gapX)}px` : fullWidth ? "100%" : `${objectWidth}px`,
+        height: direction === "y" ? flowLayout ? "max-content" : `${Math.max(0, list.length * step - gapY)}px` : fullHeight ? "100%" : `${objectHeight}px`,
+        minWidth: direction === "x" ? "100%" : undefined,
+        minHeight: direction === "y" ? "100%" : undefined,
       }))
-    : { position: "relative", width: `${contentWidth}px`, height: `${contentHeight}px` };
+    : {
+        position: "relative",
+        display: flowLayout ? "flex" : undefined,
+        flexDirection: flowLayout ? direction === "x" ? "row" : "column" : undefined,
+        gap: flowLayout ? `${direction === "x" ? gapX : gapY}px` : undefined,
+        width: contentWidth,
+        height: contentHeight,
+        minWidth: direction === "x" ? "100%" : undefined,
+        minHeight: direction === "y" ? "100%" : undefined,
+      };
 
   const View = component(
     ({ $, acts, state }) => (
-      <div morph-scroll="" className={className} style={{ position: "relative", width: `${width}px`, height: `${height}px` }}>
+      <div morph-scroll="" className={className} style={{ position: "relative", width: autoSize ? "100%" : `${width}px`, height: autoSize ? "100%" : `${height}px` }}>
         <div className="ms-content" style={{ width: "100%", height: "100%" }}>
           <div
             className="ms-viewport"

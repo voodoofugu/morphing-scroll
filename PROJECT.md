@@ -29,11 +29,31 @@ The 0.1.0 package is staged for release with ESM/CJS bundles, declarations,
 tarball installation checks, README, migration notes, and a changelog. It
 accepts either static JSX children or an `items` live binding with
 `renderItem`; keyed items retain DOM identity through updates and virtual
-window changes. `nexus-dom` is a required peer dependency and is external to
+window changes. A standalone Nexus DOM playground in the package covers those
+paths, horizontal wheel input, trackers, responsive `size="auto"`, cross-axis
+`"full"` sizing, and naturally sized objects in normal flow. Chromium checks
+layout, resize, list edits, DOM retention, and narrow-screen overflow.
+`nexus-dom` is a required peer dependency and is external to
 both bundles. The development package resolves it from the sibling local
 repository, while the staged publish manifest contains only the peer range
 `^1.0.2`. Publishing is guarded until a matching `nexus-dom` version exists
-on npm. This release is a fixed-size preview, not feature parity with 3.x.
+on npm. This release is a preview, not feature parity with 3.x.
+
+`resume-page-nexus-dom` exists as a sibling personal project but still imports
+React and `morphing-scroll`. Its scroll usage is a practical parity target:
+
+| Host use | Required next capability |
+| --- | --- |
+| Page and mobile menu | Natural-height scroll, custom bar, touch and keyboard input |
+| Experience rail | `"firstChild"` measurement, object pages, centering, drag, visibility |
+| Open-source slider | Viewport pages, `sliderMenu`, marker bar, arrows |
+| Canvas and header | `ResizeTracker` and `IntersectionTracker` (ported) |
+
+The native flow path covers natural-height content. Next, measure object boxes
+with `ResizeObserver` for object pages and virtualized variable sizes; then
+port the existing page model and pointer runtime with browser behavior tests.
+Custom controls should read one shared scroll model and issue commands to it,
+so page, bar, arrow, and gesture paths cannot disagree about the active stop.
 
 ## Documentation UI contract
 
