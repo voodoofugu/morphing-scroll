@@ -1,50 +1,102 @@
 # morphing-scroll-nexus-dom
 
-Renderer package for Morphing Scroll on `nexus-dom`. This package is under
-development and is not published.
+A `nexus-dom` renderer for Morphing Scroll. Version 0.1 covers fixed-size
+objects on one scroll axis. It has a smaller API than `morphing-scroll` 3.x.
 
-The source lives beside the React package so both renderers can use the same
-scroll calculations and gesture code. The published packages will have separate
-entry points, dependencies, and versions. The React package remains on its
-current API while the new renderer is built and tested.
+## Installation
 
-## Current slice
+```bash
+npm install nexus-dom@^1.0.2 morphing-scroll-nexus-dom
+```
 
-`ResizeTracker` and `IntersectionTracker` use the `nexus-dom` owner
-lifecycle. The first
-`MorphScroll` slice supports fixed viewport and object sizes, vertical or
-horizontal layout, and mouse wheel mapping for horizontal scrolling. It reuses
-the React package's uniform placement algorithm. Position lives in a
-component-local store and survives a tracked parent update.
+`nexus-dom` is a required peer dependency. The package imports it from the
+application and does not bundle a second renderer. Configure TypeScript's JSX
+transform for `nexus-dom`:
 
-`MorphScroll` currently accepts static JSX objects. Measured objects, lazy
-rendering, sliders, custom controls, gestures, and the other existing modes
-are pending. Fixed-size objects support `render="virtual"`; visible indices live
-in the component store, and the renderer retains overlapping keyed rows as
-the window moves. Passing a reactive list as one child reports an error
-instead of treating the whole list as one scroll object. The package remains
-private.
+```json
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "nexus-dom"
+  }
+}
+```
 
-The slice has unit tests and Chromium browser tests for real scroll geometry
-and virtual row identity.
+## Example
 
-## Store ownership
+```tsx
+import { component, createApp, store } from "nexus-dom";
+import { MorphScroll } from "morphing-scroll-nexus-dom";
 
-Calling `store()` inside a plain component creates a distinct descriptor for
-each mounted instance. The local `nexus-dom` 1.0.2 build preserves that store
-when a tracked parent updates and disposes its resources when the component
-leaves the tree. A later mount creates a fresh store. Descriptors declared
-outside components remain app-scoped.
+const items = store({
+  state: {
+    items: Array.from({ length: 1_000 }, (_, index) => ({
+      id: index,
+      title: `Item ${index + 1}`,
+    })),
+  },
+});
 
-Development uses the sibling `nexus-dom` repository through a local
-`file:` dependency. The peer range records the minimum version required by
-the package; the renderer has not been published yet.
+const List = component(
+  ({ $ }) => (
+    <MorphScroll
+      size={[320, 240]}
+      objects={{ size: [320, 48], gap: 8 }}
+      items={$.items}
+      renderItem={(item) => <div>{item.map((value) => value.title)}</div>}
+      render="virtual"
+    />
+  ),
+  [items],
+);
 
-## Port order
+createApp(<List />, "#app");
+```
 
-1. Extract more renderer-independent layout, page, gesture, and command code
-   from `MorphScroll`.
-2. Port the remaining modes incrementally, checking equivalent
-   browser behavior against the React implementation.
-3. Add ESM/CJS builds, declaration files, package smoke checks, and migration
-   documentation before the first release.
+`items` accepts a live array whose objects have unique string or number
+`id` fields. `renderItem` receives a live item binding and a live index
+binding. For static content, pass JSX children instead; each child is one
+scroll object, and fragments and arrays are flattened.
+
+`render="virtual"` mounts only objects near the viewport and keeps
+overlapping rows mounted as the window moves. Use
+`render={{ mode: "virtual", rootMargin: 100 }}` to mount objects before they
+reach the viewport.
+
+## API
+
+| Prop | Type | Meaning |
+| --- | --- | --- |
+| `size` | `number \| [x, y]` | Required viewport size in pixels. |
+| `objects.size` | `number \| [x, y]` | Required fixed object size in pixels. |
+| `objects.gap` | `number \| [x, y]` | Space between objects. Default `0`. |
+| `items` | `LiveValue<readonly { id: string \| number }[]>` | Reactive list, used with `renderItem`. |
+| `renderItem` | `(item, index) => JSX` | Renders one live list item. |
+| `direction` | `"x" \| "y"` | Scroll axis. Default `"y"`. A vertical wheel moves an `x` scroll. |
+| `initialPosition` | `number \| [x, y]` | Initial scroll position in pixels. Default `0`. |
+| `render` | `"virtual" \| { mode: "virtual"; rootMargin?: number }` | Virtualize fixed-size objects. |
+| `className` | `string` | Class on the outer element. |
+| `onScrollPosition` | `(left, top, max, overscroll) => void` | Reports pixels. `overscroll` is `{ x: 0, y: 0 }` in this version. |
+
+`ResizeTracker` observes its wrapper's content-box size and calls
+`onResize(rect)`. Its `measure` prop accepts `"inner"` (default),
+`"outer"`, or `"all"`. `IntersectionTracker` observes its wrapper and
+calls `onIntersection(entry)`; it accepts `root`, `threshold`, and
+`rootMargin`. A two-number `rootMargin` is `[x, y]` in pixels.
+Both trackers accept `className`, `style`, and `children`.
+
+## Current limits
+
+A reactive `$.items.each(...)` collection passed as one child is rejected;
+pass `items={$.items}` and `renderItem` instead. A tracked parent update
+can remount the scroll DOM in either mode, although the scroll position is
+restored.
+
+Measured sizes, `size="auto"`, hybrid scrolling, lazy rendering, sliders,
+drag gestures, custom bars, arrows, edges, loops, and the other 3.x controls
+are not implemented. This version uses the browser's native scrolling and
+scrollbar.
+
+## License
+
+MIT

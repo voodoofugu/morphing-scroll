@@ -25,6 +25,16 @@ overlapping rows as the window moves; Chromium verifies DOM identity.
 `ResizeTracker` and
 `IntersectionTracker` have also been ported with owner-based observer cleanup.
 
+The 0.1.0 package is staged for release with ESM/CJS bundles, declarations,
+tarball installation checks, README, migration notes, and a changelog. It
+accepts either static JSX children or an `items` live binding with
+`renderItem`; keyed items retain DOM identity through updates and virtual
+window changes. `nexus-dom` is a required peer dependency and is external to
+both bundles. The development package resolves it from the sibling local
+repository, while the staged publish manifest contains only the peer range
+`^1.0.2`. Publishing is guarded until a matching `nexus-dom` version exists
+on npm. This release is a fixed-size preview, not feature parity with 3.x.
+
 ## Documentation UI contract
 
 The documentation shell is intentionally aligned with `nexus-state` and

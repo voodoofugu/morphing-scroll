@@ -1,0 +1,18 @@
+# Moving from morphing-scroll 3.x
+
+`morphing-scroll-nexus-dom` 0.1 is a separate package with a smaller API.
+It is not a drop-in replacement for the React component.
+
+1. Install `nexus-dom@^1.0.2` and `morphing-scroll-nexus-dom`. Set
+   `jsxImportSource` to `nexus-dom` for the application.
+2. Replace React children with Nexus DOM JSX. For a changing list, pass
+   `items={$.items}` from a Nexus DOM store and a `renderItem` function.
+   Each item needs a unique string or number `id`.
+3. Supply numeric `size` and `objects.size`. The `"auto"`,
+   `"firstChild"`, and `"full"` size modes are not available yet.
+4. Review the [current limits](./README.md#current-limits) before moving a
+   3.x use case that depends on controls, gestures, pages, or loops.
+
+The object wrapper keeps the `.ms-content`, `.ms-viewport`,
+`.ms-objects-wrapper`, and `.ms-object-box` class names. Check custom CSS
+against the new DOM and native scrollbar before replacing an existing scroll.

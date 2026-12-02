@@ -1,23 +1,51 @@
 {
   "name": "morphing-scroll-nexus-dom",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Morphing Scroll renderer for nexus-dom",
   "license": "MIT",
+  "sideEffects": false,
+  "engines": { "node": ">=20" },
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    }
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "browser:fixture": "vite --host 127.0.0.1 --port 4181 --strictPort"
+    "browser:fixture": "vite --host 127.0.0.1 --port 4181 --strictPort",
+    "build:types": "tsc -p tsconfig.types.json",
+    "build": "npm run typecheck && rollup -c && npm run build:types && node scripts/prepare-dist.mjs",
+    "package-prepare": "npm run build && node scripts/prepare-publish.mjs && node scripts/smoke-package.mjs && node scripts/smoke-types.mjs && node scripts/smoke-tarball.mjs",
+    "release:check": "npm test && npm run test:e2e && npm run package-prepare && npm pack ./publish --dry-run",
+    "release:publish": "npm run release:check && node scripts/check-peer-published.mjs && npm publish ./publish"
   },
   "peerDependencies": {
     "nexus-dom": "^1.0.2"
   },
   "devDependencies": {
+    "@rollup/plugin-commonjs": "^28.0.0",
+    "@rollup/plugin-node-resolve": "^15.2.3",
+    "@rollup/plugin-terser": "^1.0.0",
+    "@rollup/plugin-typescript": "^11.1.6",
     "@playwright/test": "^1.61.1",
     "jsdom": "^29.1.1",
     "nexus-dom": "file:../../nexus-dom",
+    "rollup": "^4.21.3",
+    "tslib": "^2.7.0",
     "typescript": "^5.6.2",
     "vite": "^8.3.5",
     "vitest": "^4.1.12"

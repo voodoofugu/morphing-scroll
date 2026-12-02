@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false
+  },
+  "include": [
+    "src",
+    "../src/helpers/argsFormatter.ts",
+    "../src/helpers/placeUniformObjects.ts"
+  ]
+}
