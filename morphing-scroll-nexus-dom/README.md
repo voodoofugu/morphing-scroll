@@ -2,7 +2,8 @@
 
 A `nexus-dom` renderer for Morphing Scroll. Version 0.1 covers one-axis native
 scrolling, fixed-size virtualization, and naturally sized objects. It has a
-smaller API than `morphing-scroll` 3.x.
+smaller API than `morphing-scroll` 3.x. This is an integration preview; the
+package is not ready to replace the React library in all its use cases.
 
 ## Installation
 
