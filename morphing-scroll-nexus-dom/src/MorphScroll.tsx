@@ -756,7 +756,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
               if (direction !== "x" || !wheelEnabled) return;
               const wheel = event as WheelEvent;
               if (wheel.deltaX !== 0 || wheel.deltaY === 0 || !viewport) return;
-              viewport.scrollLeft += wheel.deltaY;
+              const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+              const next = Math.max(0, Math.min(max, viewport.scrollLeft + wheel.deltaY));
+              if (next === viewport.scrollLeft) return;
+              viewport.scrollLeft = next;
               wheel.preventDefault();
             }}
           >

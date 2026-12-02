@@ -48,7 +48,7 @@ React and `morphing-scroll`. Its scroll usage is a practical parity target:
 | Host use | Required next capability |
 | --- | --- |
 | Page and mobile menu | Pull-to-refresh overscroll; natural-height scroll, custom thumb, native touch and keyboard input, and scrolling activity are available |
-| Experience rail | Drag momentum and nested gesture handoff; object-page markers, visibility, edge signals, `"firstChild"` sizing, and centering are available |
+| Experience rail | Drag momentum and nested pointer gesture handoff; object-page markers, visibility, edge signals, wheel handoff, `"firstChild"` sizing, and centering are available |
 | Open-source slider | Drag momentum and nested gesture handoff; mouse drag, viewport pages, `sliderMenu`, marker bar, and custom arrows are available |
 | Canvas and header | `ResizeTracker` and `IntersectionTracker` (ported) |
 
@@ -68,7 +68,7 @@ The viewport-page `sliderMenu` slice now uses that model for marker clicks,
 arrows, and keys. One JSX marker is required per slide; `aria-current="page"`
 tracks the active stop. Its cell size follows the viewport and a resize keeps
 the logical page. Scroll mode now supports a custom draggable thumb, while
-object sliders accept one marker per page. Drag momentum and nested gesture
+object sliders accept one marker per page. Drag momentum and nested pointer gesture
 handoff are pending. Mouse and
 pen drag settle through the page model. One supplied right-facing arrow
 element can be rendered at each end with the appropriate orientation.

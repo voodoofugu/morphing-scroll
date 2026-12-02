@@ -84,6 +84,10 @@ it("keeps two horizontal scrolls independent and maps a vertical wheel", () => {
 
   const first = firstHost.querySelector<HTMLElement>(".ms-viewport")!;
   const second = secondHost.querySelector<HTMLElement>(".ms-viewport")!;
+  Object.defineProperties(first, {
+    clientWidth: { value: 100 },
+    scrollWidth: { value: 160 },
+  });
   const wheel = new WheelEvent("wheel", { deltaY: 25, cancelable: true, bubbles: true });
   first.dispatchEvent(wheel);
   expect(first.scrollLeft).toBe(25);

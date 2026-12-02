@@ -145,7 +145,7 @@ marker has `aria-current="page"`:
 | `controls.arrows` | `boolean \| { element: JSX; size?: number }` | Add previous and next page buttons in slider modes. One right-facing element is mirrored or rotated for the previous and vertical buttons. |
 | `controls.drag` | `boolean` | Drag scrollable content with a mouse or pen. Touch continues to use native browser scrolling. |
 | `controls.bar` | `JSX \| JSX[] \| { element: JSX \| JSX[]; edgeGap?: number; trackGap?: number; thumbMinSize?: number }` | One custom draggable thumb in scroll mode, or one marker per page in slider modes. |
-| `controls.wheel` | `boolean` | Map a vertical wheel to horizontal scrolling. Defaults to on in scroll mode and off in slider modes. |
+| `controls.wheel` | `boolean` | Map a vertical wheel to horizontal scrolling. At the rail edge, the wheel can scroll an outer page. Defaults to on in scroll mode and off in slider modes. |
 | `controls.keys` | `boolean \| { mode: "focus" }` | Enable page stepping from the focused viewport in slider modes. |
 | `initialPosition` | `number \| [x, y]` | Initial scroll position in pixels. Default `0`. |
 | `render` | `"virtual" \| { mode: "virtual"; rootMargin?: number }` | Virtualize fixed-size objects. |
@@ -186,7 +186,7 @@ restored.
 
 `"firstChild"` is available only for static JSX children without virtual
 rendering. Object pages currently require it along the scroll axis. Measured
-virtualization, hybrid scrolling, lazy rendering, drag momentum, nested gesture
+virtualization, hybrid scrolling, lazy rendering, drag momentum, nested pointer gesture
 handoff, arrow space reservation, loops, and the other 3.x controls are
 not implemented. This version uses native browser scrolling beneath its
 optional custom bar.

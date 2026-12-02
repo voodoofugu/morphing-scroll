@@ -17,6 +17,8 @@
   for object sliders. Accept the short controls array.
 - Report object visibility and before/after edge presence for application CSS.
 - Report scrolling activity and its idle transition.
+- Let the outer scroll receive a vertical wheel when a horizontal rail reaches
+  its edge.
 - Add virtual rendering for static JSX and reactive store lists with keyed DOM retention.
 - Port `ResizeTracker` and `IntersectionTracker`.
 - Add a standalone browser playground for local integration checks.
