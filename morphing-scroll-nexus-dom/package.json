@@ -1,0 +1,21 @@
+{
+  "name": "morphing-scroll-nexus-dom",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Morphing Scroll renderer for nexus-dom",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "nexus-dom": "^1.0.1"
+  },
+  "devDependencies": {
+    "jsdom": "^29.1.1",
+    "nexus-dom": "^1.0.1",
+    "typescript": "^5.6.2",
+    "vitest": "^4.1.12"
+  }
+}
