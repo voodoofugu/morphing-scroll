@@ -10,9 +10,19 @@ current API while the new renderer is built and tested.
 
 ## Current slice
 
-`ResizeTracker` is ported and tested with the `nexus-dom` owner lifecycle.
-`MorphScroll`, `IntersectionTracker`, packaging, and browser behavior tests
-are still pending. The package is private until those parts are ready.
+`ResizeTracker` and `IntersectionTracker` use the `nexus-dom` owner
+lifecycle. The first
+`MorphScroll` slice supports fixed viewport and object sizes, vertical or
+horizontal layout, and mouse wheel mapping for horizontal scrolling. It reuses
+the React package's uniform placement algorithm. Position lives in a
+component-local store and survives a tracked parent update.
+
+`MorphScroll` currently accepts static JSX objects. Virtualization, measured
+objects, sliders, custom controls, gestures, and the other existing modes are
+pending. Passing a reactive list as one child reports an error instead of
+treating the whole list as one scroll object. The package remains private.
+
+The slice has unit tests and a Chromium browser test for real scroll geometry.
 
 ## Store ownership
 
@@ -28,9 +38,9 @@ the package; the renderer has not been published yet.
 
 ## Port order
 
-1. Extract renderer-independent layout, page, gesture, and command code from
-   `MorphScroll`.
-2. Port the scroll DOM and existing modes incrementally, checking equivalent
+1. Extract more renderer-independent layout, page, gesture, and command code
+   from `MorphScroll`.
+2. Port the remaining modes incrementally, checking equivalent
    browser behavior against the React implementation.
 3. Add ESM/CJS builds, declaration files, package smoke checks, and migration
    documentation before the first release.

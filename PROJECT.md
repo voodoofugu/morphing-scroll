@@ -14,6 +14,14 @@ state across tracked parent updates, and runs its cleanup when the component
 is removed. Remounting creates fresh state. The new package uses a local
 `file:` dependency until that version is published.
 
+The first `MorphScroll` slice now renders fixed-size objects on one axis,
+using the shared `placeUniformObjects` helper. Its local store retains
+position across a tracked parent update. Unit tests cover layout, isolation
+and restoration; a Chromium test checks actual geometry and wheel scrolling.
+This is deliberately a narrow API while virtualization, measured objects,
+sliders and custom controls are ported. `ResizeTracker` and
+`IntersectionTracker` have also been ported with owner-based observer cleanup.
+
 ## Documentation UI contract
 
 The documentation shell is intentionally aligned with `nexus-state` and
