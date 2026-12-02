@@ -1,14 +1,19 @@
 import { component, onCleanup, store, type LiveValue, type Renderable, type VNode } from "nexus-dom";
 import placeUniformObjects from "../../src/helpers/placeUniformObjects";
+import { createObjectPageLayout, type PageModel } from "../../src/helpers/createPageModel";
 
 type Vec2 = [x: number, y: number];
-type ObjectDimension = number | "full" | "auto";
+type ObjectDimension = number | "full" | "auto" | "firstChild";
+type Align = "start" | "center" | "end";
 
 type IdentifiedItem = { id: string | number };
 
 type BaseProps = {
   className?: string;
   direction?: "x" | "y";
+  mode?: "scroll" | "slider";
+  pages?: "object" | { basis: "object"; align?: Align };
+  controls?: { arrows?: boolean };
   size: number | Vec2 | "auto";
   objects?: {
     size?: number | [x: ObjectDimension, y: ObjectDimension];
@@ -60,13 +65,16 @@ const objectChildren = (children: Renderable): VNode[] => {
   return result;
 };
 
-/** Fixed-size object scrolling with the shared uniform placement algorithm. */
+/** One-axis scrolling with static JSX or keyed live objects. */
 export function MorphScroll<Item extends IdentifiedItem>({
   className,
   children,
   items: liveItems,
   renderItem,
   direction = "y",
+  mode = "scroll",
+  pages,
+  controls,
   size,
   objects,
   render,
@@ -78,6 +86,13 @@ export function MorphScroll<Item extends IdentifiedItem>({
   }
   if (direction !== "x" && direction !== "y") {
     throw new Error('MorphScroll 0.1 supports direction "x" or "y".');
+  }
+  if (mode !== "scroll" && mode !== "slider") {
+    throw new Error('MorphScroll supports mode "scroll" or "slider".');
+  }
+  const objectPages = mode === "slider" && (pages === "object" || pages?.basis === "object");
+  if (mode === "slider" && !objectPages || mode === "scroll" && pages) {
+    throw new Error('MorphScroll slider mode currently requires pages="object".');
   }
   if (render && render !== "virtual" && render.mode !== "virtual") {
     throw new Error('MorphScroll 0.1 supports render: "virtual" only.');
@@ -97,7 +112,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const fullHeight = heightOption === "full";
   const autoWidth = widthOption === "auto";
   const autoHeight = heightOption === "auto";
-  const flowLayout = direction === "x" ? autoWidth : autoHeight;
+  const firstWidth = widthOption === "firstChild";
+  const firstHeight = heightOption === "firstChild";
+  const measured = firstWidth || firstHeight;
+  const flowLayout = measured || (direction === "x" ? autoWidth : autoHeight);
   const objectWidth = typeof widthOption === "number" ? widthOption : 0;
   const objectHeight = typeof heightOption === "number" ? heightOption : 0;
   const [gapX, gapY] = pair(objects?.gap ?? 0);
@@ -108,14 +126,45 @@ export function MorphScroll<Item extends IdentifiedItem>({
   if ((direction === "x" && autoHeight) || (direction === "y" && autoWidth)) {
     throw new Error('MorphScroll objects.size "auto" is supported only along the scroll axis.');
   }
-  if (![widthOption, heightOption].every((value) => value === "full" || value === "auto" || Number.isFinite(value) && value > 0) ||
+  if (measured && liveItems) {
+    throw new Error('MorphScroll objects.size "firstChild" currently requires static JSX children.');
+  }
+  if (objectPages && (liveItems || !(direction === "x" ? firstWidth : firstHeight))) {
+    throw new Error('MorphScroll object pages currently require static children measured with "firstChild" along the scroll axis.');
+  }
+  if (![widthOption, heightOption].every((value) => value === "full" || value === "auto" || value === "firstChild" || Number.isFinite(value) && value > 0) ||
       (!autoSize && ![width, height].every((value) => Number.isFinite(value) && value > 0))) {
-    throw new Error('MorphScroll requires positive pixel sizes; size may be "auto", and objects.size may use "full" or "auto".');
+    throw new Error('MorphScroll requires positive pixel sizes; size may be "auto", and objects.size may use "full", "auto", or "firstChild".');
   }
   if (![gapX, gapY, initialX, initialY].every(Number.isFinite)) {
     throw new Error("MorphScroll gap and initialPosition must contain finite pixel values.");
   }
   const items = liveItems ? [] : objectChildren(children);
+  const pageAlign = pages === "object" ? "start" : pages?.align ?? "start";
+  let pageModel: PageModel | undefined;
+  let pageFrame = 0;
+  const calculatePages = (measuredWidth: number, measuredHeight: number, viewportWidth: number, viewportHeight: number) => {
+    const axisSize = direction === "x" ? measuredWidth : measuredHeight;
+    const viewportSize = direction === "x" ? viewportWidth : viewportHeight;
+    if (!objectPages || !(axisSize > 0) || !(viewportSize > 0)) return null;
+    const spacing = direction === "x" ? gapX : gapY;
+    const boxes = Array.from({ length: items.length }, (_, index) => {
+      const start = index * (axisSize + spacing);
+      return direction === "x"
+        ? { left: start, right: start + axisSize, top: 0, bottom: measuredHeight }
+        : { left: 0, right: measuredWidth, top: start, bottom: start + axisSize };
+    });
+    const content = items.length * axisSize + Math.max(0, items.length - 1) * spacing;
+    return createObjectPageLayout({
+      boxes,
+      axis: direction === "x" ? 0 : 1,
+      viewport: viewportSize,
+      content,
+      before: 0,
+      after: 0,
+      align: pageAlign,
+    });
+  };
   const boxes = flowLayout ? [] : placeUniformObjects({
     total: items.length,
     direction,
@@ -128,16 +177,19 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const last = boxes[boxes.length - 1];
   const contentWidth = direction === "x"
     ? flowLayout ? "max-content" : `${last?.right ?? 0}px`
-    : fullWidth ? "100%" : `${objectWidth}px`;
+    : fullWidth ? "100%" : firstWidth ? "max-content" : `${objectWidth}px`;
   const contentHeight = direction === "y"
     ? flowLayout ? "max-content" : `${last?.bottom ?? 0}px`
-    : fullHeight ? "100%" : `${objectHeight}px`;
+    : fullHeight ? "100%" : firstHeight ? "max-content" : `${objectHeight}px`;
   const virtual = render === "virtual" ? { rootMargin: 0 } : render;
   const rootMargin = virtual?.rootMargin ?? 0;
   if (!Number.isFinite(rootMargin) || rootMargin < 0) {
     throw new Error("MorphScroll render.rootMargin must be a non-negative pixel value.");
   }
   const step = direction === "x" ? objectWidth + gapX : objectHeight + gapY;
+  if (virtual && measured) {
+    throw new Error('MorphScroll virtual rendering with objects.size "firstChild" is not available yet.');
+  }
   if (virtual && flowLayout) {
     throw new Error('MorphScroll virtual rendering requires a numeric objects.size along the scroll axis.');
   }
@@ -180,16 +232,53 @@ export function MorphScroll<Item extends IdentifiedItem>({
       top: initialY,
       maxX: 0,
       maxY: 0,
+      firstWidth: 0,
+      firstHeight: 0,
+      viewportWidth: width,
+      viewportHeight: height,
+      insets: [0, 0] as Vec2,
       visible: visibleAt(direction === "x" ? initialX : initialY, direction === "x" ? width : height) as readonly (string | number)[],
     },
-    acts: ({ set }) => ({
-      report(position: { left: number; top: number; maxX: number; maxY: number; visible: readonly (string | number)[] }) {
-        set(position);
-      },
-    }),
+    acts: ({ get, set }) => {
+      const recalculate = (measuredWidth: number, measuredHeight: number, viewportWidth: number, viewportHeight: number) => {
+        const layout = calculatePages(measuredWidth, measuredHeight, viewportWidth, viewportHeight);
+        if (!layout) return;
+        const current = direction === "x" ? viewport?.scrollLeft ?? 0 : viewport?.scrollTop ?? 0;
+        const active = pageModel?.pageAt(current) ?? layout.model.pageAt(direction === "x" ? initialX : initialY);
+        pageModel = layout.model;
+        set({ insets: layout.inset });
+        if (typeof requestAnimationFrame === "function") {
+          cancelAnimationFrame(pageFrame);
+          pageFrame = requestAnimationFrame(() => {
+            if (!viewport || !pageModel) return;
+            const target = pageModel.targetAt(active);
+            if (direction === "x") viewport.scrollLeft = target;
+            else viewport.scrollTop = target;
+            updatePosition(viewport, get("visible"), (position) => set(position));
+          });
+        }
+      };
+      return {
+        report(position: { left: number; top: number; maxX: number; maxY: number; visible: readonly (string | number)[] }) {
+          set(position);
+        },
+        measure(width: number, height: number) {
+          if (width !== get("firstWidth") || height !== get("firstHeight")) {
+            set({ firstWidth: width, firstHeight: height });
+            recalculate(width, height, get("viewportWidth"), get("viewportHeight"));
+          }
+        },
+        resizeViewport(width: number, height: number) {
+          if (width === get("viewportWidth") && height === get("viewportHeight")) return;
+          set({ viewportWidth: width, viewportHeight: height });
+          recalculate(get("firstWidth"), get("firstHeight"), width, height);
+        },
+      };
+    },
   });
   let viewport: HTMLDivElement | null = null;
   let observer: ResizeObserver | undefined;
+  let firstObserver: ResizeObserver | undefined;
   let unsubscribeItems: (() => void) | undefined;
 
   const updatePosition = (
@@ -221,21 +310,54 @@ export function MorphScroll<Item extends IdentifiedItem>({
 
   onCleanup(() => {
     observer?.disconnect();
+    firstObserver?.disconnect();
     unsubscribeItems?.();
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(pageFrame);
   });
 
-  const draw = (child: VNode, index: number) => {
+  const stepPage = (delta: -1 | 1) => {
+    if (!viewport || !pageModel?.count) return;
+    const current = direction === "x" ? viewport.scrollLeft : viewport.scrollTop;
+    const page = pageModel.next(pageModel.pageAt(current), delta);
+    const target = pageModel.targetAt(page, current);
+    if (direction === "x") viewport.scrollTo({ left: target, behavior: "smooth" });
+    else viewport.scrollTo({ top: target, behavior: "smooth" });
+  };
+
+  const draw = (
+    child: VNode,
+    index: number,
+    measuredWidth: LiveValue<number>,
+    measuredHeight: LiveValue<number>,
+    measure: (width: number, height: number) => void,
+  ) => {
     const box = boxes[index];
     return (
       <div
         className="ms-object-box"
         ms-child={index + 1}
+        ref={index === 0 && measured ? (node) => {
+          firstObserver?.disconnect();
+          firstObserver = undefined;
+          const child = (node as HTMLDivElement | null)?.firstElementChild;
+          if (!child) return;
+          const read = () => {
+            const rect = child.getBoundingClientRect();
+            measure(rect.width, rect.height);
+          };
+          if (typeof ResizeObserver !== "undefined") {
+            firstObserver = new ResizeObserver(read);
+            firstObserver.observe(child);
+          }
+          read();
+        } : undefined}
         style={{
           position: flowLayout ? "relative" : "absolute",
-          width: fullWidth ? "100%" : autoWidth ? "max-content" : `${objectWidth}px`,
-          height: fullHeight ? "100%" : autoHeight ? "max-content" : `${objectHeight}px`,
+          width: firstWidth ? measuredWidth.map((value) => value > 0 ? `${value}px` : "max-content") : fullWidth ? "100%" : autoWidth ? "max-content" : `${objectWidth}px`,
+          height: firstHeight ? measuredHeight.map((value) => value > 0 ? `${value}px` : "max-content") : fullHeight ? "100%" : autoHeight ? "max-content" : `${objectHeight}px`,
           flex: flowLayout ? "none" : undefined,
           transform: box ? `translate(${box.left}px, ${box.top}px)` : undefined,
+          scrollSnapAlign: objectPages ? pageAlign : undefined,
         }}
       >
         {child}
@@ -316,6 +438,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
               overflowX: direction === "x" ? "auto" : "hidden",
               overflowY: direction === "y" ? "auto" : "hidden",
               direction: "ltr",
+              scrollSnapType: objectPages ? `${direction} mandatory` : undefined,
             }}
             ref={(node) => {
               observer?.disconnect();
@@ -327,7 +450,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
               viewport.scrollLeft = state.left;
               viewport.scrollTop = state.top;
               const current = viewport;
-              const report = () => updatePosition(current, state.visible, acts.report);
+              const report = () => {
+                acts.resizeViewport(current.clientWidth || width, current.clientHeight || height);
+                updatePosition(current, state.visible, acts.report);
+              };
               if (typeof ResizeObserver !== "undefined") {
                 observer = new ResizeObserver(report);
                 observer.observe(current);
@@ -339,6 +465,16 @@ export function MorphScroll<Item extends IdentifiedItem>({
               const element = event.currentTarget as HTMLDivElement;
               updatePosition(element, state.visible, acts.report);
             }}
+            onKeyDown={(event) => {
+              if (!objectPages || event.target !== event.currentTarget) return;
+              const key = (event as KeyboardEvent).key;
+              const delta = direction === "x"
+                ? key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0
+                : key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : 0;
+              if (!delta) return;
+              event.preventDefault();
+              stepPage(delta as -1 | 1);
+            }}
             onWheel={(event) => {
               if (direction !== "x") return;
               const wheel = event as WheelEvent;
@@ -349,7 +485,13 @@ export function MorphScroll<Item extends IdentifiedItem>({
           >
             <div
               className="ms-objects-wrapper"
-              style={wrapperStyle}
+              style={objectPages ? $.insets.map(([before, after]) => ({
+                ...wrapperStyle,
+                paddingLeft: direction === "x" ? `${before}px` : undefined,
+                paddingTop: direction === "y" ? `${before}px` : undefined,
+                paddingRight: direction === "x" ? `${after}px` : undefined,
+                paddingBottom: direction === "y" ? `${after}px` : undefined,
+              })) : wrapperStyle}
             >
               {liveItems
                 ? $.visible.each((id) => liveRow(id.get()))
@@ -357,12 +499,18 @@ export function MorphScroll<Item extends IdentifiedItem>({
                 ? $.visible.each((index) => {
                     const position = Number(index.get());
                     const child = items[position];
-                    return child ? draw(child, position) : null;
+                    return child ? draw(child, position, $.firstWidth, $.firstHeight, acts.measure) : null;
                   })
-                : items.map(draw)}
+              : items.map((child, index) => draw(child, index, $.firstWidth, $.firstHeight, acts.measure))}
             </div>
           </div>
         </div>
+        {objectPages && controls?.arrows && (
+          <div className="ms-arrows" style={{ position: "absolute", left: direction === "x" ? "8px" : undefined, right: "8px", top: direction === "y" ? "8px" : undefined, bottom: "8px", display: "flex", flexDirection: direction === "y" ? "column" : "row", justifyContent: "space-between", pointerEvents: "none" }}>
+            <button type="button" className="ms-arrow" aria-label="Previous page" style={{ pointerEvents: "auto" }} onClick={() => stepPage(-1)}>{direction === "x" ? "‹" : "↑"}</button>
+            <button type="button" className="ms-arrow" aria-label="Next page" style={{ pointerEvents: "auto" }} onClick={() => stepPage(1)}>{direction === "x" ? "›" : "↓"}</button>
+          </div>
+        )}
       </div>
     ),
     [local],

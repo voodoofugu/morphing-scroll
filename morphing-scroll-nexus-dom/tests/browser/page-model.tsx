@@ -1,0 +1,41 @@
+import { createApp } from "nexus-dom";
+import { MorphScroll } from "../../src/index.js";
+
+createApp(
+  <>
+    <output id="metrics">0</output>
+    <div id="frame" style={{ width: "300px", height: "120px" }}>
+      <MorphScroll
+        size="auto"
+        direction="x"
+        mode="slider"
+        pages="object"
+        controls={{ arrows: true }}
+        objects={{ size: ["firstChild", "firstChild"], gap: 10 }}
+        onScrollPosition={(_left, _top, max) => {
+          const output = document.querySelector("#metrics");
+          if (output) output.textContent = String(max.x);
+        }}
+      >
+        {[1, 2, 3].map((number) => (
+          <div key={number} style={{ width: "200px", height: "100px" }}>Object {number}</div>
+        ))}
+      </MorphScroll>
+    </div>
+    <div id="vertical-frame" style={{ width: "120px", height: "160px" }}>
+      <MorphScroll
+        size="auto"
+        direction="y"
+        mode="slider"
+        pages={{ basis: "object", align: "center" }}
+        controls={{ arrows: true }}
+        objects={{ size: ["firstChild", "firstChild"], gap: 10 }}
+      >
+        {[1, 2, 3].map((number) => (
+          <div key={number} style={{ width: "100px", height: "80px" }}>Object {number}</div>
+        ))}
+      </MorphScroll>
+    </div>
+  </>,
+  "#app",
+);

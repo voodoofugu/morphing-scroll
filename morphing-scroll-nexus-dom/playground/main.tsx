@@ -164,6 +164,30 @@ createApp(
           </MorphScroll>
         </div>
       </section>
+      <section className="panel" id="measured">
+        <p className="eyebrow">First-child measurement · responsive cards</p>
+        <h2>Measured timeline</h2>
+        <p>The first card defines every cell. Resize the frame to recalculate its step.</p>
+        <div className="scroll-frame timeline-frame" id="timeline-frame">
+          <MorphScroll
+            className="demo-scroll"
+            direction="x"
+            mode="slider"
+            pages={{ basis: "object", align: "center" }}
+            controls={{ arrows: true }}
+            size="auto"
+            objects={{ size: ["firstChild", "firstChild"], gap: 16 }}
+          >
+            {Array.from({ length: 7 }, (_, index) => (
+              <article className="timeline-card" key={index}>
+                <span>{String(index + 1).padStart(2, "0")}</span>
+                <h3>Chapter {index + 1}</h3>
+                <p>A card sized from its container.</p>
+              </article>
+            ))}
+          </MorphScroll>
+        </div>
+      </section>
       <section className="panel" id="static-virtual">
         <p className="eyebrow">Static JSX · virtual rendering</p>
         <h2>Mount only nearby objects</h2>

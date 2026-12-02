@@ -31,6 +31,10 @@ button:focus-visible, .ms-viewport:focus-visible { outline: 2px solid #ff9a67; o
 .card { display: flex; flex-direction: column; justify-content: space-between; padding: 20px; }
 .card span { color: #ff9a67; }
 .card h3 { font-size: 1.5rem; }
+.timeline-frame { container-type: inline-size; }
+.timeline-card { display: flex; flex-direction: column; justify-content: space-between; width: calc(50cqw + 100px); height: 220px; padding: 20px; border: 1px solid #aa745d; background: #43342e; border-radius: 10px; }
+.timeline-card span { color: #ff9a67; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.timeline-card h3 { font-size: 1.5rem; }
 .long-object { padding: 18px; border: 1px solid #4b5668; background: #27303e; border-radius: 10px; }
 .long-object p { padding: 12px 0; border-bottom: 1px solid #3b4656; }
 .long-object p:last-child { border-bottom: 0; }

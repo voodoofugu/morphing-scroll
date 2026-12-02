@@ -6,6 +6,10 @@
   "include": [
     "src",
     "../src/helpers/argsFormatter.ts",
-    "../src/helpers/placeUniformObjects.ts"
+    "../src/helpers/placeUniformObjects.ts",
+    "../src/helpers/createPageModel.ts",
+    "../src/helpers/clampValue.ts",
+    "../src/helpers/loopWindow.ts",
+    "../src/helpers/pageAt.ts"
   ]
 }

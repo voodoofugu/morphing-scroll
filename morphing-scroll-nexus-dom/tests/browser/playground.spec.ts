@@ -39,6 +39,42 @@ test("the standalone nexus-dom playground runs its public examples", async ({ pa
   await horizontal.dispatchEvent("wheel", { deltaY: 120, deltaX: 0 });
   await expect.poll(() => horizontal.evaluate((element) => element.scrollLeft)).toBe(120);
 
+  const measuredFrame = page.locator("#timeline-frame");
+  const measuredBoxes = measuredFrame.locator(".ms-object-box");
+  const measuredWidth = () => measuredBoxes.first().evaluate((element) => element.getBoundingClientRect().width);
+  const childWidth = () => measuredBoxes.first().locator(".timeline-card").evaluate((element) => element.getBoundingClientRect().width);
+  await expect.poll(measuredWidth).toBe(await childWidth());
+  const initialWidth = await measuredWidth();
+  await measuredFrame.evaluate((element) => { element.style.width = "360px"; });
+  await expect.poll(measuredWidth).not.toBe(initialWidth);
+  expect(await measuredWidth()).toBe(await childWidth());
+  const measuredGap = await measuredBoxes.nth(1).evaluate((element, previous) =>
+    element.getBoundingClientRect().left - previous!.getBoundingClientRect().right,
+    await measuredBoxes.first().elementHandle(),
+  );
+  expect(measuredGap).toBe(16);
+  const alignment = (index: number) => measuredFrame.evaluate((frame, objectIndex) => {
+    const viewport = frame.querySelector(".ms-viewport")!;
+    const box = frame.querySelectorAll(".ms-object-box")[objectIndex];
+    const a = box.getBoundingClientRect();
+    const b = viewport.getBoundingClientRect();
+    return a.left + a.width / 2 - (b.left + b.width / 2);
+  }, index);
+  await expect.poll(() => alignment(0)).toBeCloseTo(0, 0);
+  await measuredFrame.getByRole("button", { name: "Next page" }).click();
+  await expect.poll(() => alignment(1)).toBeCloseTo(0, 0);
+  await measuredFrame.evaluate((element) => { element.style.width = "420px"; });
+  await expect.poll(() => alignment(1)).toBeCloseTo(0, 0);
+  for (let index = 2; index < 7; index++) {
+    await measuredFrame.getByRole("button", { name: "Next page" }).click();
+    await expect.poll(() => alignment(index)).toBeCloseTo(0, 0);
+  }
+  await measuredFrame.getByRole("button", { name: "Previous page" }).click();
+  await expect.poll(() => alignment(5)).toBeCloseTo(0, 0);
+  await measuredFrame.locator(".ms-viewport").focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => alignment(4)).toBeCloseTo(0, 0);
+
   const natural = page.locator("#natural-content .ms-viewport");
   expect(await natural.evaluate((element) => element.scrollHeight)).toBeGreaterThan(270);
   await natural.evaluate((element) => { element.scrollTop = 180; });
