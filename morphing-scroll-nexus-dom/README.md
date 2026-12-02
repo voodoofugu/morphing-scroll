@@ -14,27 +14,23 @@ current API while the new renderer is built and tested.
 `MorphScroll`, `IntersectionTracker`, packaging, and browser behavior tests
 are still pending. The package is private until those parts are ready.
 
-## Store ownership finding
+## Store ownership
 
 Calling `store()` inside a plain component creates a distinct descriptor for
-each mounted instance. This isolates two scrolls in the same app.
+each mounted instance. The local `nexus-dom` 1.0.2 build preserves that store
+when a tracked parent updates and disposes its resources when the component
+leaves the tree. A later mount creates a fresh store. Descriptors declared
+outside components remain app-scoped.
 
-The resolved store still belongs to the app: its `setup` and `mount` cleanup
-runs at `app.dispose()`, even when the component root has already been
-disposed. Component `onCleanup()` runs at root disposal. A parent tracked
-component update also replaces the plain child component boundary, recreating
-its locally declared descriptor and resetting its state. Keep scroll DOM
-resources on the component owner, but do not use this local descriptor pattern
-for scroll position until `nexus-dom` supports state that survives normal
-parent updates and is disposed with the child owner.
+Development uses the sibling `nexus-dom` repository through a local
+`file:` dependency. The peer range records the minimum version required by
+the package; the renderer has not been published yet.
 
 ## Port order
 
-1. Establish per-scroll state ownership and cleanup with two independent
-   scroll instances.
-2. Extract renderer-independent layout, page, gesture, and command code from
+1. Extract renderer-independent layout, page, gesture, and command code from
    `MorphScroll`.
-3. Port the scroll DOM and existing modes incrementally, checking equivalent
+2. Port the scroll DOM and existing modes incrementally, checking equivalent
    browser behavior against the React implementation.
-4. Add ESM/CJS builds, declaration files, package smoke checks, and migration
+3. Add ESM/CJS builds, declaration files, package smoke checks, and migration
    documentation before the first release.

@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { component, createApp, onCleanup, store } from "nexus-dom";
 
-it("isolates locally declared stores while retaining store resources for the app", () => {
+it("isolates locally declared stores and releases each one with its root", () => {
   const ownerCleanup = vi.fn();
   const storeCleanup = vi.fn();
 
@@ -41,18 +41,19 @@ it("isolates locally declared stores while retaining store resources for the app
 
   first.dispose();
   expect(ownerCleanup).toHaveBeenCalledTimes(1);
-  expect(storeCleanup).not.toHaveBeenCalled();
+  expect(storeCleanup).toHaveBeenCalledTimes(1);
 
   app.dispose();
   expect(ownerCleanup).toHaveBeenCalledTimes(2);
   expect(storeCleanup).toHaveBeenCalledTimes(2);
 });
 
-it("characterizes local store lifetime across a parent update", () => {
-  const parentStore = store({ state: { label: "before" } });
+it("preserves local state across a parent update and releases it on removal", () => {
+  const release = vi.fn();
+  const parentStore = store({ state: { label: "before", visible: true } });
 
   function LocalCounter() {
-    const local = store({ state: { count: 0 } });
+    const local = store({ state: { count: 0 }, mount: () => release });
     const View = component(
       ({ $, state }) => (
         <button onClick={() => $.count.set((count) => count + 1)}>
@@ -68,8 +69,9 @@ it("characterizes local store lifetime across a parent update", () => {
     ({ $, state }) => (
       <section>
         <span>{state.label}</span>
-        <LocalCounter />
+        {state.visible && <LocalCounter />}
         <button onClick={() => $.label.set("after")}>Update parent</button>
+        <button onClick={() => $.visible.set((visible) => !visible)}>Toggle</button>
       </section>
     ),
     [parentStore],
@@ -85,7 +87,18 @@ it("characterizes local store lifetime across a parent update", () => {
   host.querySelectorAll("button")[1]?.click();
   root.flush();
   expect(host.querySelector("span")?.textContent).toBe("after");
+  expect(host.querySelector("button")?.textContent).toBe("1");
+  expect(release).not.toHaveBeenCalled();
+
+  host.querySelectorAll("button")[2]?.click();
+  root.flush();
+  expect(host.querySelectorAll("button")).toHaveLength(2);
+  expect(release).toHaveBeenCalledOnce();
+
+  host.querySelectorAll("button")[1]?.click();
+  root.flush();
   expect(host.querySelector("button")?.textContent).toBe("0");
 
   app.dispose();
+  expect(release).toHaveBeenCalledTimes(2);
 });
