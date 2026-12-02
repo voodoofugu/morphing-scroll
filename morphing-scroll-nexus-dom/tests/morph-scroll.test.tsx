@@ -108,3 +108,27 @@ it("reports reactive collections until scroll-object reconciliation is implement
   );
   app.dispose();
 });
+
+it("keeps overlapping virtual rows mounted as the window moves", () => {
+  const app = createApp();
+  const host = document.createElement("div");
+  const root = app.render(
+    <MorphScroll size={[200, 100]} objects={{ size: [200, 40], gap: 10 }} render="virtual">
+      {Array.from({ length: 100 }, (_, index) => <div key={index}>Item {index}</div>)}
+    </MorphScroll>,
+    host,
+    { schedule: "manual" },
+  );
+  const rows = () => [...host.querySelectorAll<HTMLElement>(".ms-object-box")];
+  expect(rows().map((row) => row.getAttribute("ms-child"))).toEqual(["1", "2"]);
+  const retained = rows()[1];
+
+  const viewport = host.querySelector<HTMLElement>(".ms-viewport")!;
+  viewport.scrollTop = 75;
+  viewport.dispatchEvent(new Event("scroll"));
+  root.flush();
+  expect(rows().map((row) => row.getAttribute("ms-child"))).toEqual(["2", "3", "4"]);
+  expect(rows()[0]).toBe(retained);
+  expect(host.querySelector<HTMLElement>(".ms-objects-wrapper")?.style.height).toBe("4990px");
+  app.dispose();
+});

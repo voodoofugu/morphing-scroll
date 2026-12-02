@@ -14,6 +14,9 @@ createApp(
       <div>Middle</div>
       <div>Right</div>
     </MorphScroll>
+    <MorphScroll size={[200, 100]} objects={{ size: [200, 40], gap: 10 }} render="virtual">
+      {Array.from({ length: 1_000 }, (_, index) => <div key={index}>Item {index}</div>)}
+    </MorphScroll>
   </div>,
   "#app",
 );

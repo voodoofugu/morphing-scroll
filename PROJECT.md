@@ -18,8 +18,11 @@ The first `MorphScroll` slice now renders fixed-size objects on one axis,
 using the shared `placeUniformObjects` helper. Its local store retains
 position across a tracked parent update. Unit tests cover layout, isolation
 and restoration; a Chromium test checks actual geometry and wheel scrolling.
-This is deliberately a narrow API while virtualization, measured objects,
-sliders and custom controls are ported. `ResizeTracker` and
+This is deliberately a narrow API while measured objects, lazy rendering,
+sliders and custom controls are ported. Fixed-size virtual rendering keeps
+visible indices in the local store and uses `$.visible.each` to retain
+overlapping rows as the window moves; Chromium verifies DOM identity.
+`ResizeTracker` and
 `IntersectionTracker` have also been ported with owner-based observer cleanup.
 
 ## Documentation UI contract
