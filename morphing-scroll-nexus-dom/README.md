@@ -75,9 +75,9 @@ overlapping rows mounted as the window moves. `render="lazy"` also mounts
 nearby objects but keeps them after they leave. Both work with static JSX or
 keyed store items. Use
 `render={{ mode: "virtual", rootMargin: 100 }}` to mount objects before they
-reach the viewport. Static JSX objects may use `"auto"` along the scroll axis:
-their sizes are measured as they enter the window. Keyed live items currently
-require a numeric axis size for windowed rendering.
+reach the viewport. Static JSX and keyed live items may use `"auto"` along the
+scroll axis: their sizes are measured as they enter the window. Keyed sizes
+follow item ids through reorder and replacement.
 
 For page content with a natural height, omit `objects` and put one JSX object
 inside a parent with a defined size:
@@ -152,7 +152,7 @@ marker has `aria-current="page"`:
 | `controls.wheel` | `boolean` | Map a vertical wheel to horizontal scrolling. At the rail edge, the wheel can scroll an outer page. Defaults to on in scroll mode and off in slider modes. |
 | `controls.keys` | `boolean \| { mode: "focus" }` | Enable page stepping from the focused viewport in slider modes. |
 | `initialPosition` | `number \| [x, y]` | Initial scroll position in pixels. Default `0`. |
-| `render` | `"virtual" \| "lazy" \| { mode: "virtual" \| "lazy"; rootMargin?: number }` | Window fixed-size objects or static JSX with measured natural axis size. Lazy mode keeps previously mounted objects. |
+| `render` | `"virtual" \| "lazy" \| { mode: "virtual" \| "lazy"; rootMargin?: number }` | Window fixed-size or measured natural-size objects. Lazy mode keeps previously mounted objects. |
 | `trackVisibility` | `boolean` | Set `--ms-content-visibility` from `0` to `1` on each mounted object according to its visible fraction. |
 | `edge.size` | `number` | Add before and after `.ms-edge` overlays with `--ms-edge-visibility` set to `0` or `1`. Style their appearance in the application. |
 | `className` | `string` | Class on the outer element. |
@@ -190,7 +190,7 @@ restored.
 
 `"firstChild"` is available only for static JSX children without windowed
 rendering. Object pages currently require it along the scroll axis. Measured
-live-list virtualization, hybrid scrolling, drag momentum, nested pointer gesture
+hybrid scrolling, drag momentum, nested pointer gesture
 handoff, arrow space reservation, loops, and the other 3.x controls are
 not implemented. This version uses native browser scrolling beneath its
 optional custom bar.

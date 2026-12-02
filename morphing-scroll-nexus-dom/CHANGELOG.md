@@ -25,6 +25,8 @@
 - Measure static natural-size objects in a virtual window and reposition later
   rows when a mounted object changes size. Lazy mode keeps the visible row
   anchored when an earlier measured object grows.
+- Preserve measured sizes by id for keyed store lists across reorder and
+  replacement in both window modes.
 - Port `ResizeTracker` and `IntersectionTracker`.
 - Add a standalone browser playground for local integration checks.
 - Ship ESM and CommonJS builds with declarations and a required `nexus-dom` peer.

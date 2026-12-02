@@ -66,8 +66,9 @@ live items. Static JSX now also uses a sparse measured one-axis layout for
 virtual natural-size objects; later rows shift when an observed child grows.
 Measured lazy lists preserve the visible position when an earlier mounted
 object grows.
-Keyed measured lists and the remaining pointer runtime still need browser
-behavior tests.
+Keyed measured lists also retain their sizes and DOM identity through reorder;
+a store-driven height change above the viewport preserves the visible position.
+The remaining pointer runtime still needs browser behavior tests.
 Custom controls should read one shared scroll model and issue commands to it,
 so page, bar, arrow, and gesture paths cannot disagree about the active stop.
 The viewport-page `sliderMenu` slice now uses that model for marker clicks,
