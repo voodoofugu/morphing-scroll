@@ -271,3 +271,51 @@ it("hydrates a virtual live list without replacing its object DOM", () => {
   root.dispose();
   app.dispose();
 });
+
+it("requires one slider menu marker per viewport page", () => {
+  const app = createApp();
+  expect(() => app.render(
+    <MorphScroll mode="sliderMenu" direction="x" size={[200, 100]} controls={{ bar: [<span>Only one</span>] }}>
+      <article>First</article>
+      <article>Second</article>
+    </MorphScroll>,
+    document.createElement("div"),
+  )).toThrow("one marker per viewport page");
+  app.dispose();
+});
+
+it("rejects object widths that would break viewport page positions", () => {
+  const app = createApp();
+  expect(() => app.render(
+    <MorphScroll mode="slider" direction="x" size={[200, 100]} objects={{ size: [150, "full"] }}>
+      <article>First</article>
+      <article>Second</article>
+    </MorphScroll>,
+    document.createElement("div"),
+  )).toThrow('viewport pages require objects.size "full" along the scroll axis');
+  app.dispose();
+});
+
+it("hydrates slider menu markers without replacing their DOM", () => {
+  const view = () => (
+    <MorphScroll
+      mode="sliderMenu"
+      direction="x"
+      size={[200, 100]}
+      controls={{ bar: [<span>First marker</span>, <span>Second marker</span>] }}
+    >
+      <article>First slide</article>
+      <article>Second slide</article>
+    </MorphScroll>
+  );
+  const host = document.createElement("div");
+  host.innerHTML = renderToString(view(), { hydration: true });
+  const markers = [...host.querySelectorAll(".ms-slider-element")];
+  expect(markers.map((marker) => marker.textContent)).toEqual(["First marker", "Second marker"]);
+
+  const app = createApp();
+  const root = app.hydrate(view(), host);
+  expect([...host.querySelectorAll(".ms-slider-element")]).toEqual(markers);
+  root.dispose();
+  app.dispose();
+});

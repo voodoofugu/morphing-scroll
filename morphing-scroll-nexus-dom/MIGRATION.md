@@ -15,7 +15,9 @@ It is not a drop-in replacement for the React component.
    be combined with virtual rendering or reactive `items` yet.
 4. A horizontal object slider can use `mode="slider"`,
    `pages={{ basis: "object", align: "center" }}`, and
-   `controls={{ arrows: true }}`. Custom marker bars and `sliderMenu` are still
+   `controls={{ arrows: true }}`. For viewport-sized project slides, use
+   `mode="sliderMenu"` and pass one JSX marker per slide in `controls.bar`.
+   Custom scroll thumbs, drag gestures, and arrow space reservation are still
    pending.
 5. Review the [current limits](./README.md#current-limits) before moving a
    3.x use case that depends on controls, gestures, pages, or loops.

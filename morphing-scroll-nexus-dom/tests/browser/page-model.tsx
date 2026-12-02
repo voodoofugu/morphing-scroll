@@ -18,7 +18,7 @@ createApp(
         }}
       >
         {[1, 2, 3].map((number) => (
-          <div key={number} style={{ width: "200px", height: "100px" }}>Object {number}</div>
+          <div key={number} style={{ width: number === 2 ? "160px" : "200px", height: number === 2 ? "70px" : "100px" }}>Object {number}</div>
         ))}
       </MorphScroll>
     </div>

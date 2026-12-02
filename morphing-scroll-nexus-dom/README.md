@@ -102,19 +102,43 @@ the viewport has focus use those same stops:
 </MorphScroll>
 ```
 
+`sliderMenu` uses viewport-sized pages by default. Give `controls.bar` one
+marker per slide. Clicking a marker, using an arrow button, or pressing an
+arrow key while the viewport is focused selects the same page. The current
+marker has `aria-current="page"`:
+
+```tsx
+<MorphScroll
+  direction="x"
+  mode="sliderMenu"
+  size="auto"
+  controls={{
+    arrows: { element: <span>➜</span>, size: 44 },
+    bar: {
+      element: [<span>First</span>, <span>Second</span>],
+      edgeGap: -44,
+    },
+  }}
+>
+  <article>First slide</article>
+  <article>Second slide</article>
+</MorphScroll>
+```
+
 ## API
 
 | Prop | Type | Meaning |
 | --- | --- | --- |
 | `size` | `number \| [x, y] \| "auto"` | Required viewport size. `"auto"` fills a parent with a defined size. |
-| `objects.size` | `number \| [x, y]` | Object size. `"full"` fills the viewport across the axis; `"auto"` takes natural content size along it; `"firstChild"` measures the first static JSX child. Defaults to a full cross axis and auto scroll axis. |
+| `objects.size` | `number \| [x, y]` | Object size. `"full"` fills the viewport; `"auto"` takes natural content size along the axis; `"firstChild"` measures the first static JSX child. Defaults to a full cross axis and auto scroll axis in scroll mode, or full viewport pages in slider modes. |
 | `objects.gap` | `number \| [x, y]` | Space between objects. Default `0`. |
 | `items` | `LiveValue<readonly { id: string \| number }[]>` | Reactive list, used with `renderItem`. |
 | `renderItem` | `(item, index) => JSX` | Renders one live list item. |
 | `direction` | `"x" \| "y"` | Scroll axis. Default `"y"`. A vertical wheel moves an `x` scroll. |
-| `mode` | `"scroll" \| "slider"` | Default `"scroll"`. Slider mode currently requires object pages. |
-| `pages` | `"object" \| { basis: "object"; align?: "start" \| "center" \| "end" }` | Object page stops for a static, first-child-measured slider. |
-| `controls.arrows` | `boolean` | Add previous and next page buttons in slider mode. |
+| `mode` | `"scroll" \| "slider" \| "sliderMenu"` | Default `"scroll"`. Slider modes use viewport pages unless `pages` selects objects. |
+| `pages` | `"viewport" \| "object" \| { basis: "viewport" \| "object"; align?: "start" \| "center" \| "end" }` | Page stops for slider modes. Object pages require static, first-child-measured objects. |
+| `controls.arrows` | `boolean \| { element: JSX; size?: number }` | Add previous and next page buttons in slider modes. One right-facing element is mirrored or rotated for the previous and vertical buttons. |
+| `controls.bar` | `JSX[] \| { element: JSX[]; edgeGap?: number }` | Custom page markers in `sliderMenu`. Supply one marker per viewport page. |
 | `initialPosition` | `number \| [x, y]` | Initial scroll position in pixels. Default `0`. |
 | `render` | `"virtual" \| { mode: "virtual"; rootMargin?: number }` | Virtualize fixed-size objects. |
 | `className` | `string` | Class on the outer element. |
@@ -136,8 +160,8 @@ restored.
 
 `"firstChild"` is available only for static JSX children without virtual
 rendering. Object pages currently require it along the scroll axis. Measured
-virtualization, viewport pages, `sliderMenu`, hybrid scrolling, lazy rendering,
-drag gestures, custom bars, custom arrows, edges, loops, and the other 3.x
+virtualization, hybrid scrolling, lazy rendering, drag gestures, custom scroll
+thumbs, arrow space reservation, edges, loops, and the other 3.x
 controls are not implemented. This version uses the browser's native scrolling
 and scrollbar.
 

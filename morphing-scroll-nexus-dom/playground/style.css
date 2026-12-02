@@ -35,6 +35,12 @@ button:focus-visible, .ms-viewport:focus-visible { outline: 2px solid #ff9a67; o
 .timeline-card { display: flex; flex-direction: column; justify-content: space-between; width: calc(50cqw + 100px); height: 220px; padding: 20px; border: 1px solid #aa745d; background: #43342e; border-radius: 10px; }
 .timeline-card span { color: #ff9a67; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .timeline-card h3 { font-size: 1.5rem; }
+.menu-panel { padding-bottom: 68px; }
+.menu-slide { display: flex; flex-direction: column; justify-content: space-between; width: 100%; height: 100%; padding: 20px; border: 1px solid #587b92; background: #243747; border-radius: 10px; }
+.menu-slide span { color: #ff9a67; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.menu-slide h3 { font-size: 1.5rem; }
+.ms-slider-element[aria-current="page"] { border-color: #ff9a67; background: #6a4537; }
+.menu-arrow-icon { color: #ff9a67; font-size: 24px; line-height: 1; }
 .long-object { padding: 18px; border: 1px solid #4b5668; background: #27303e; border-radius: 10px; }
 .long-object p { padding: 12px 0; border-bottom: 1px solid #3b4656; }
 .long-object p:last-child { border-bottom: 0; }

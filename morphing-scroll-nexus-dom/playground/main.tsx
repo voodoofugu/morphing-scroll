@@ -188,6 +188,34 @@ createApp(
           </MorphScroll>
         </div>
       </section>
+      <section className="panel menu-panel" id="slider-menu">
+        <p className="eyebrow">Viewport pages · slider menu</p>
+        <h2>Choose a project</h2>
+        <p>Markers, arrows, and keys share the same page stops.</p>
+        <div className="scroll-frame menu-frame" id="menu-frame">
+          <MorphScroll
+            className="demo-scroll"
+            direction="x"
+            mode="sliderMenu"
+            size="auto"
+            controls={{
+              arrows: { element: <span className="menu-arrow-icon">➜</span>, size: 44 },
+              bar: {
+                element: ["Nexus DOM", "Morphing Scroll", "Styled Atom", "Keytask"].map((name) => <span>{name}</span>),
+                edgeGap: -44,
+              },
+            }}
+          >
+            {["Nexus DOM", "Morphing Scroll", "Styled Atom", "Keytask"].map((name, index) => (
+              <article className="menu-slide" key={name}>
+                <span>{String(index + 1).padStart(2, "0")}</span>
+                <h3>{name}</h3>
+                <p>A viewport-sized page.</p>
+              </article>
+            ))}
+          </MorphScroll>
+        </div>
+      </section>
       <section className="panel" id="static-virtual">
         <p className="eyebrow">Static JSX · virtual rendering</p>
         <h2>Mount only nearby objects</h2>

@@ -75,6 +75,32 @@ test("the standalone nexus-dom playground runs its public examples", async ({ pa
   await page.keyboard.press("ArrowLeft");
   await expect.poll(() => alignment(4)).toBeCloseTo(0, 0);
 
+  const menuFrame = page.locator("#menu-frame");
+  const menuViewport = menuFrame.locator(".ms-viewport");
+  const menuAlignment = (index: number) => menuFrame.evaluate((frame, objectIndex) => {
+    const viewport = frame.querySelector(".ms-viewport")!;
+    const object = frame.querySelectorAll(".ms-object-box")[objectIndex];
+    return object.getBoundingClientRect().left - viewport.getBoundingClientRect().left;
+  }, index);
+  await expect(menuFrame.getByRole("button", { name: "Go to page 1" })).toHaveAttribute("aria-current", "page");
+  await expect(menuFrame.locator(".menu-arrow-icon")).toHaveCount(2);
+  expect(await menuFrame.getByRole("button", { name: "Next page" }).evaluate((element) => element.getBoundingClientRect().width)).toBe(44);
+  const thirdMarker = await menuFrame.getByRole("button", { name: "Go to page 3" }).elementHandle();
+  await menuFrame.getByRole("button", { name: "Go to page 3" }).click();
+  await expect.poll(() => menuAlignment(2)).toBeCloseTo(0, 0);
+  await expect(menuFrame.getByRole("button", { name: "Go to page 3" })).toHaveAttribute("aria-current", "page");
+  expect(await menuFrame.getByRole("button", { name: "Go to page 3" }).evaluate((element, previous) => element === previous, thirdMarker)).toBe(true);
+  await menuFrame.evaluate((element) => { element.style.width = "360px"; });
+  await expect.poll(() => menuAlignment(2)).toBeCloseTo(0, 0);
+  await expect(menuViewport).toHaveJSProperty("scrollLeft", 720);
+  await expect(menuFrame.getByRole("button", { name: "Go to page 3" })).toHaveAttribute("aria-current", "page");
+  expect(await menuFrame.locator(".ms-object-box").first().evaluate((element) => element.clientWidth)).toBe(
+    await menuViewport.evaluate((element) => element.clientWidth),
+  );
+  await menuViewport.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => menuAlignment(1)).toBeCloseTo(0, 0);
+
   const natural = page.locator("#natural-content .ms-viewport");
   expect(await natural.evaluate((element) => element.scrollHeight)).toBeGreaterThan(270);
   await natural.evaluate((element) => { element.scrollTop = 180; });

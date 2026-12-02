@@ -8,6 +8,9 @@
 - Measure static cells from their first child and align object slider pages,
   preserving the active page through container resize; add button and keyboard
   page stepping.
+- Add viewport-sized `sliderMenu` pages with custom JSX markers and active page
+  semantics, plus custom arrow icons. Use one live style binding for measured
+  and viewport-sized cells.
 - Add virtual rendering for static JSX and reactive store lists with keyed DOM retention.
 - Port `ResizeTracker` and `IntersectionTracker`.
 - Add a standalone browser playground for local integration checks.

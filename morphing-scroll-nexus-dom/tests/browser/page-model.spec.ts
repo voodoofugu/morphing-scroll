@@ -10,6 +10,8 @@ test("keeps the last start-aligned object page reachable after viewport growth",
     return object.getBoundingClientRect().left - viewport.getBoundingClientRect().left;
   });
   await expect(last).toBeVisible();
+  await expect.poll(() => frame.locator(".ms-object-box").nth(1).evaluate((element) => element.getBoundingClientRect().width)).toBe(200);
+  await expect.poll(() => frame.locator(".ms-object-box").nth(1).evaluate((element) => element.getBoundingClientRect().height)).toBe(100);
   await expect.poll(() => page.locator("#metrics").textContent()).not.toBe("0");
   await frame.getByRole("button", { name: "Next page" }).click();
   await expect.poll(() => frame.locator(".ms-viewport").evaluate((element) => element.scrollLeft)).toBe(210);
