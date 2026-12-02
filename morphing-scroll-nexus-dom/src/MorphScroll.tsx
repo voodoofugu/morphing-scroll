@@ -5,9 +5,13 @@ import { createObjectPageLayout, createViewportPageModel, type PageModel } from 
 type Vec2 = [x: number, y: number];
 type ObjectDimension = number | "full" | "auto" | "firstChild";
 type Align = "start" | "center" | "end";
-type BarConfig = readonly Renderable[] | { element: readonly Renderable[]; edgeGap?: number };
+type BarOptions = { element: Renderable; edgeGap?: number; trackGap?: number; thumbMinSize?: number };
+type BarConfig = Renderable | BarOptions;
 type ArrowConfig = boolean | { element: Renderable; size?: number };
 type Metrics = { firstWidth: number; firstHeight: number; viewportWidth: number; viewportHeight: number };
+type BarMetrics = { position: number; max: number; viewport: number };
+type ControlName = "wheel" | "drag" | "keys" | "arrows";
+type ControlsOptions = { arrows?: ArrowConfig; bar?: BarConfig; drag?: boolean; wheel?: boolean; keys?: boolean | { mode: "focus" } };
 
 type IdentifiedItem = { id: string | number };
 
@@ -16,13 +20,15 @@ type BaseProps = {
   direction?: "x" | "y";
   mode?: "scroll" | "slider" | "sliderMenu";
   pages?: "viewport" | "object" | { basis: "viewport" | "object"; align?: Align };
-  controls?: { arrows?: ArrowConfig; bar?: BarConfig; drag?: boolean };
+  controls?: ControlsOptions | readonly ControlName[];
   size: number | Vec2 | "auto";
   objects?: {
     size?: number | [x: ObjectDimension, y: ObjectDimension];
     gap?: number | Vec2;
   };
   render?: "virtual" | { mode: "virtual"; rootMargin?: number };
+  trackVisibility?: boolean;
+  edge?: { size: number };
   initialPosition?: number | Vec2;
   onScrollPosition?: (
     left: number,
@@ -30,6 +36,7 @@ type BaseProps = {
     max: { x: number; y: number },
     overscroll: { x: number; y: number },
   ) => void;
+  onScrollingChange?: (moving: boolean) => void;
 };
 
 export type MorphScrollProps<Item extends IdentifiedItem = IdentifiedItem> =
@@ -44,6 +51,13 @@ export type MorphScrollProps<Item extends IdentifiedItem = IdentifiedItem> =
 
 const pair = (value: number | Vec2): Vec2 =>
   typeof value === "number" ? [value, value] : value;
+
+const isBarOptions = (value: BarConfig): value is BarOptions =>
+  typeof value === "object" && value !== null && !Array.isArray(value) &&
+  "element" in value && !("kind" in value);
+
+const isControlList = (value: ControlsOptions | readonly ControlName[] | undefined): value is readonly ControlName[] =>
+  Array.isArray(value);
 
 const objectChildren = (children: Renderable): VNode[] => {
   const result: VNode[] = [];
@@ -77,12 +91,15 @@ export function MorphScroll<Item extends IdentifiedItem>({
   direction = "y",
   mode = "scroll",
   pages,
-  controls,
+  controls: controlInput,
   size,
   objects,
   render,
+  trackVisibility = false,
+  edge,
   initialPosition = 0,
   onScrollPosition,
+  onScrollingChange,
 }: MorphScrollProps<Item>) {
   if (size === undefined) {
     throw new Error("MorphScroll size is required.");
@@ -93,6 +110,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
   if (mode !== "scroll" && mode !== "slider" && mode !== "sliderMenu") {
     throw new Error('MorphScroll supports mode "scroll", "slider", or "sliderMenu".');
   }
+  const controls: ControlsOptions = isControlList(controlInput)
+    ? { wheel: controlInput.includes("wheel"), drag: controlInput.includes("drag"),
+        keys: controlInput.includes("keys"), arrows: controlInput.includes("arrows") }
+    : controlInput ?? {};
+  const wheelEnabled = controls.wheel ?? mode === "scroll";
   const pageMode = mode !== "scroll";
   const objectPages = pageMode && (pages === "object" || typeof pages === "object" && pages.basis === "object");
   const viewportPages = pageMode && !objectPages;
@@ -106,6 +128,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
   }
   if (render && render !== "virtual" && render.mode !== "virtual") {
     throw new Error('MorphScroll 0.1 supports render: "virtual" only.');
+  }
+  if (edge && (!Number.isFinite(edge.size) || edge.size <= 0)) {
+    throw new Error("MorphScroll edge.size must be a positive pixel value.");
   }
   if (liveItems && !renderItem) {
     throw new Error("MorphScroll renderItem is required when items is provided.");
@@ -148,19 +173,23 @@ export function MorphScroll<Item extends IdentifiedItem>({
   if (pageMode && liveItems) {
     throw new Error("MorphScroll slider modes currently require static JSX children.");
   }
-  const markerConfig = controls?.bar
-    ? "element" in controls.bar
-      ? { element: controls.bar.element, edgeGap: controls.bar.edgeGap ?? 0 }
-      : { element: controls.bar, edgeGap: 0 }
+  const barConfig = controls?.bar
+    ? isBarOptions(controls.bar)
+      ? { element: controls.bar.element, edgeGap: controls.bar.edgeGap ?? 0,
+          trackGap: controls.bar.trackGap ?? 0, thumbMinSize: controls.bar.thumbMinSize ?? 24 }
+      : { element: controls.bar, edgeGap: 0, trackGap: 0, thumbMinSize: 24 }
     : undefined;
-  if (markerConfig && mode !== "sliderMenu") {
-    throw new Error('MorphScroll custom bar markers currently require mode="sliderMenu".');
+  const markerConfig = pageMode ? barConfig : undefined;
+  const thumbConfig = !pageMode ? barConfig : undefined;
+  if (markerConfig && !Array.isArray(markerConfig.element)) {
+    throw new Error("MorphScroll slider markers must be an array of JSX elements.");
   }
-  if (markerConfig && objectPages) {
-    throw new Error("MorphScroll sliderMenu markers currently require viewport pages.");
+  if (thumbConfig && Array.isArray(thumbConfig.element)) {
+    throw new Error("MorphScroll scroll bar requires one thumb element.");
   }
-  if (markerConfig && !Number.isFinite(markerConfig.edgeGap)) {
-    throw new Error("MorphScroll controls.bar.edgeGap must be a finite pixel value.");
+  if (barConfig && (!Number.isFinite(barConfig.edgeGap) || !Number.isFinite(barConfig.trackGap) ||
+      barConfig.trackGap < 0 || !Number.isFinite(barConfig.thumbMinSize) || barConfig.thumbMinSize <= 0)) {
+    throw new Error("MorphScroll controls.bar requires a finite edgeGap, non-negative trackGap, and positive thumbMinSize.");
   }
   const arrowConfig = controls?.arrows && typeof controls.arrows === "object" && "element" in controls.arrows
     ? controls.arrows
@@ -176,8 +205,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
     throw new Error("MorphScroll gap and initialPosition must contain finite pixel values.");
   }
   const items = liveItems ? [] : objectChildren(children);
-  if (markerConfig && markerConfig.element.length !== items.length) {
-    throw new Error("MorphScroll sliderMenu requires one marker per viewport page.");
+  if (markerConfig && (markerConfig.element as readonly Renderable[]).length !== items.length) {
+    throw new Error("MorphScroll slider requires one marker per page.");
   }
   const pageAlign = typeof pages === "object" ? pages.align ?? "start" : "start";
   let pageModel: PageModel | undefined;
@@ -285,6 +314,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
       maxX: 0,
       maxY: 0,
       metrics: { firstWidth: 0, firstHeight: 0, viewportWidth: 0, viewportHeight: 0 } as Metrics,
+      barMetrics: { position: 0, max: 0, viewport: 0 } as BarMetrics,
+      edges: { before: false, after: false },
       insets: [0, 0] as Vec2,
       activePage: 0,
       visible: visibleAt(direction === "x" ? initialX : initialY, direction === "x" ? width : height) as readonly (string | number)[],
@@ -311,6 +342,22 @@ export function MorphScroll<Item extends IdentifiedItem>({
       return {
         report(position: { left: number; top: number; maxX: number; maxY: number; visible: readonly (string | number)[] }) {
           set(position);
+          if (thumbConfig) {
+            const next = { position: direction === "x" ? position.left : position.top,
+              max: direction === "x" ? position.maxX : position.maxY,
+              viewport: direction === "x" ? viewport?.clientWidth ?? 0 : viewport?.clientHeight ?? 0 };
+            const previous = get("barMetrics");
+            if (next.position !== previous.position || next.max !== previous.max || next.viewport !== previous.viewport) {
+              set({ barMetrics: next });
+            }
+          }
+          if (edge) {
+            const axisPosition = direction === "x" ? position.left : position.top;
+            const axisMax = direction === "x" ? position.maxX : position.maxY;
+            const next = { before: axisPosition > 0.5, after: axisPosition < axisMax - 0.5 };
+            const previous = get("edges");
+            if (next.before !== previous.before || next.after !== previous.after) set({ edges: next });
+          }
           if (pageModel) {
             const active = pageModel.pageAt(direction === "x" ? position.left : position.top);
             if (active !== get("activePage")) set({ activePage: active });
@@ -341,6 +388,40 @@ export function MorphScroll<Item extends IdentifiedItem>({
   let suppressClick = false;
   let drag: { pointerId: number; x: number; y: number; left: number; top: number; moved: boolean } | undefined;
   let dragController: AbortController | undefined;
+  let thumbController: AbortController | undefined;
+  let visibilityFrame = 0;
+  let scrollIdleTimer: ReturnType<typeof setTimeout> | undefined;
+  let scrolling = false;
+
+  const reportScrolling = () => {
+    if (!onScrollingChange) return;
+    if (!scrolling) {
+      scrolling = true;
+      onScrollingChange(true);
+    }
+    if (scrollIdleTimer !== undefined) clearTimeout(scrollIdleTimer);
+    scrollIdleTimer = setTimeout(() => {
+      scrollIdleTimer = undefined;
+      scrolling = false;
+      onScrollingChange(false);
+    }, 120);
+  };
+
+  const reportVisibility = (element: HTMLDivElement) => {
+    const viewportRect = element.getBoundingClientRect();
+    const viewportStart = direction === "x" ? viewportRect.left : viewportRect.top;
+    const viewportEnd = direction === "x" ? viewportRect.right : viewportRect.bottom;
+    for (const box of element.querySelectorAll<HTMLElement>(".ms-object-box")) {
+      const rect = box.getBoundingClientRect();
+      const start = direction === "x" ? rect.left : rect.top;
+      const end = direction === "x" ? rect.right : rect.bottom;
+      const extent = Math.min(end - start, viewportEnd - viewportStart);
+      const visible = extent > 0 ? Math.max(0, Math.min(1, (Math.min(end, viewportEnd) - Math.max(start, viewportStart)) / extent)) : 0;
+      box.style.setProperty("--ms-content-visibility", String(visible));
+      box.classList.toggle(direction === "x" ? "ms-outside-left" : "ms-outside-top", end <= viewportStart);
+      box.classList.toggle(direction === "x" ? "ms-outside-right" : "ms-outside-bottom", start >= viewportEnd);
+    }
+  };
 
   const updatePosition = (
     element: HTMLDivElement,
@@ -363,6 +444,13 @@ export function MorphScroll<Item extends IdentifiedItem>({
       visible,
     };
     set(position);
+    if (trackVisibility) {
+      reportVisibility(element);
+      if (typeof requestAnimationFrame === "function") {
+        cancelAnimationFrame(visibilityFrame);
+        visibilityFrame = requestAnimationFrame(() => reportVisibility(element));
+      }
+    }
     onScrollPosition?.(position.left, position.top, {
       x: position.maxX,
       y: position.maxY,
@@ -375,8 +463,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
     unsubscribeItems?.();
     removeClickGuard?.();
     dragController?.abort();
+    thumbController?.abort();
+    if (scrollIdleTimer !== undefined) clearTimeout(scrollIdleTimer);
     if (clearClickGuard !== undefined) clearTimeout(clearClickGuard);
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(pageFrame);
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(visibilityFrame);
   });
 
   const goToPage = (page: number) => {
@@ -428,6 +519,55 @@ export function MorphScroll<Item extends IdentifiedItem>({
     pointer.preventDefault();
     if (direction === "x") viewport.scrollLeft = drag.left - dx;
     else viewport.scrollTop = drag.top - dy;
+  };
+  const thumbGeometry = ({ position, max, viewport: extent }: BarMetrics) => {
+    const track = Math.max(0, extent - 2 * (thumbConfig?.trackGap ?? 0));
+    const length = max > 0 ? Math.min(track, Math.max(thumbConfig?.thumbMinSize ?? 24, track * extent / (extent + max))) : track;
+    return { length, offset: max > 0 ? position / max * (track - length) : 0 };
+  };
+  const startThumbDrag = (event: PointerEvent) => {
+    if (!viewport || !thumbConfig || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    thumbController?.abort();
+    const track = event.currentTarget as HTMLDivElement;
+    const thumb = track.querySelector<HTMLElement>(".ms-thumb");
+    if (!thumb) return;
+    const trackRect = track.getBoundingClientRect();
+    const thumbRect = thumb.getBoundingClientRect();
+    const horizontal = direction === "x";
+    const trackStart = horizontal ? trackRect.left : trackRect.top;
+    const trackLength = horizontal ? trackRect.width : trackRect.height;
+    const thumbStart = horizontal ? thumbRect.left : thumbRect.top;
+    const thumbLength = horizontal ? thumbRect.width : thumbRect.height;
+    const startPoint = horizontal ? event.clientX : event.clientY;
+    const offset = (event.target as Element).closest(".ms-thumb")
+      ? startPoint - thumbStart : thumbLength / 2;
+    const update = (point: number) => {
+      if (!viewport) return;
+      const max = horizontal ? viewport.scrollWidth - viewport.clientWidth : viewport.scrollHeight - viewport.clientHeight;
+      const travel = trackLength - thumbLength;
+      const next = travel > 0 ? Math.max(0, Math.min(1, (point - trackStart - offset) / travel)) * max : 0;
+      if (horizontal) viewport.scrollLeft = next;
+      else viewport.scrollTop = next;
+    };
+    update(startPoint);
+    thumb.classList.add("ms-grabbing");
+    const controller = new AbortController();
+    thumbController = controller;
+    document.addEventListener("pointermove", (move) => {
+      if (move.pointerId !== event.pointerId) return;
+      move.preventDefault();
+      update(horizontal ? move.clientX : move.clientY);
+    }, { signal: controller.signal });
+    const finish = (end: PointerEvent) => {
+      if (end.pointerId !== event.pointerId) return;
+      thumb.classList.remove("ms-grabbing");
+      controller.abort();
+      if (thumbController === controller) thumbController = undefined;
+    };
+    document.addEventListener("pointerup", finish, { signal: controller.signal });
+    document.addEventListener("pointercancel", finish, { signal: controller.signal });
   };
 
   const draw = (
@@ -545,6 +685,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
               direction: "ltr",
               scrollSnapType: pageMode ? `${direction} mandatory` : undefined,
               cursor: controls?.drag ? "grab" : undefined,
+              scrollbarWidth: thumbConfig ? "none" : undefined,
             }}
             ref={(node) => {
               observer?.disconnect();
@@ -583,6 +724,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
             onScroll={(event) => {
               const element = event.currentTarget as HTMLDivElement;
               updatePosition(element, state.visible, acts.report);
+              reportScrolling();
             }}
             onPointerDown={(event) => {
               const pointer = event as PointerEvent;
@@ -601,7 +743,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
               if (drag) event.preventDefault();
             }}
             onKeyDown={(event) => {
-              if (!pageMode || event.target !== event.currentTarget) return;
+              if (!pageMode || controls.keys === false || event.target !== event.currentTarget) return;
               const key = (event as KeyboardEvent).key;
               const delta = direction === "x"
                 ? key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0
@@ -611,7 +753,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
               stepPage(delta as -1 | 1);
             }}
             onWheel={(event) => {
-              if (direction !== "x") return;
+              if (direction !== "x" || !wheelEnabled) return;
               const wheel = event as WheelEvent;
               if (wheel.deltaX !== 0 || wheel.deltaY === 0 || !viewport) return;
               viewport.scrollLeft += wheel.deltaY;
@@ -649,7 +791,56 @@ export function MorphScroll<Item extends IdentifiedItem>({
               : items.map((child, index) => draw(child, index, $.metrics, acts.measure))}
             </div>
           </div>
+          {thumbConfig && (
+            <div
+              className="ms-bar"
+              aria-label="Scroll position"
+              style={$.barMetrics.map(({ max }) => ({
+                position: "absolute",
+                display: max > 0 ? "block" : "none",
+                right: direction === "y" ? `${thumbConfig.edgeGap}px` : undefined,
+                bottom: direction === "x" ? `${thumbConfig.edgeGap}px` : undefined,
+                top: direction === "y" ? `${thumbConfig.trackGap}px` : undefined,
+                left: direction === "x" ? `${thumbConfig.trackGap}px` : undefined,
+                height: direction === "y" ? `calc(100% - ${2 * thumbConfig.trackGap}px)` : "fit-content",
+                width: direction === "x" ? `calc(100% - ${2 * thumbConfig.trackGap}px)` : "fit-content",
+                cursor: "pointer",
+                touchAction: "none",
+              }))}
+              onPointerDown={(event) => startThumbDrag(event as PointerEvent)}
+            >
+              <div
+                className="ms-thumb"
+                style={$.barMetrics.map((metrics) => {
+                  const { length, offset } = thumbGeometry(metrics);
+                  return {
+                    width: direction === "x" ? `${length}px` : "fit-content",
+                    height: direction === "y" ? `${length}px` : "fit-content",
+                    transform: direction === "x" ? `translateX(${offset}px)` : `translateY(${offset}px)`,
+                    cursor: "grab",
+                    userSelect: "none",
+                  };
+                })}
+              >{thumbConfig.element}</div>
+            </div>
+          )}
         </div>
+        {edge && (
+          <>
+            <div className={`ms-edge ms-${direction === "x" ? "left" : "top"}`} style={$.edges.map(({ before }) => ({
+              position: "absolute", left: "0", top: "0",
+              width: direction === "x" ? `${edge.size}px` : "100%",
+              height: direction === "y" ? `${edge.size}px` : "100%",
+              pointerEvents: "none", "--ms-edge-visibility": before ? "1" : "0",
+            }))} />
+            <div className={`ms-edge ms-${direction === "x" ? "right" : "bottom"}`} style={$.edges.map(({ after }) => ({
+              position: "absolute", right: "0", bottom: "0",
+              width: direction === "x" ? `${edge.size}px` : "100%",
+              height: direction === "y" ? `${edge.size}px` : "100%",
+              pointerEvents: "none", "--ms-edge-visibility": after ? "1" : "0",
+            }))} />
+          </>
+        )}
         {pageMode && controls?.arrows && (
           <div className="ms-arrows" style={{ position: "absolute", left: direction === "x" ? "8px" : undefined, right: "8px", top: direction === "y" ? "8px" : undefined, bottom: "8px", display: "flex", flexDirection: direction === "y" ? "column" : "row", justifyContent: "space-between", pointerEvents: "none" }}>
             <button type="button" className="ms-arrow" aria-label="Previous page" style={{ pointerEvents: "auto", width: arrowConfig?.size ? `${arrowConfig.size}px` : undefined, height: arrowConfig?.size ? `${arrowConfig.size}px` : undefined }} onClick={() => stepPage(-1)}>
@@ -662,7 +853,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
         )}
         {markerConfig && (
           <div className="ms-slider" style={{ position: "absolute", left: "0", right: "0", bottom: `${markerConfig.edgeGap}px`, display: "flex", justifyContent: "center", gap: "8px" }}>
-            {markerConfig.element.map((marker, index) => (
+            {(markerConfig.element as readonly Renderable[]).map((marker, index) => (
               <button
                 type="button"
                 className="ms-slider-element"

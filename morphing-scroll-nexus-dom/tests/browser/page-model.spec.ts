@@ -43,6 +43,23 @@ test("mouse drag advances a page without turning a button drag into a click", as
   await expect(viewport).toHaveCSS("scroll-snap-type", "x mandatory");
 });
 
+test("object slider markers select the shared page stops", async ({ page }) => {
+  await page.goto("./page-model.html");
+  const frame = page.locator("#frame");
+  const viewport = frame.locator(".ms-viewport");
+  await expect(frame.locator(".ms-edge.ms-left")).toHaveCSS("--ms-edge-visibility", "0");
+  await expect(frame.locator(".ms-edge.ms-right")).toHaveCSS("--ms-edge-visibility", "1");
+  await expect(frame.locator(".ms-object-box").first()).toHaveCSS("--ms-content-visibility", "1");
+  await viewport.dispatchEvent("wheel", { deltaY: 120, deltaX: 0 });
+  await expect(viewport).toHaveJSProperty("scrollLeft", 0);
+  await frame.getByRole("button", { name: "Go to page 3" }).click();
+  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBe(420);
+  await expect(frame.getByRole("button", { name: "Go to page 3" })).toHaveAttribute("aria-current", "page");
+  await expect(frame.locator(".ms-edge.ms-left")).toHaveCSS("--ms-edge-visibility", "1");
+  await expect(frame.locator(".ms-edge.ms-right")).toHaveCSS("--ms-edge-visibility", "0");
+  await expect(frame.locator(".ms-object-box").first()).toHaveCSS("--ms-content-visibility", "0");
+});
+
 test("steps through centered vertical object pages with buttons and keys", async ({ page }) => {
   await page.goto("./page-model.html");
   const frame = page.locator("#vertical-frame");

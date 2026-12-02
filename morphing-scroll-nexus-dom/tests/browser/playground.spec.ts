@@ -102,9 +102,30 @@ test("the standalone nexus-dom playground runs its public examples", async ({ pa
   await expect.poll(() => menuAlignment(1)).toBeCloseTo(0, 0);
 
   const natural = page.locator("#natural-content .ms-viewport");
+  const naturalBar = page.locator("#natural-content .ms-bar");
+  const naturalThumb = naturalBar.locator(".ms-thumb");
+  await expect(naturalBar).toBeVisible();
+  expect(await naturalThumb.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(32);
   expect(await natural.evaluate((element) => element.scrollHeight)).toBeGreaterThan(270);
   await natural.evaluate((element) => { element.scrollTop = 180; });
   await expect(natural).toHaveJSProperty("scrollTop", 180);
+  await expect.poll(() => naturalThumb.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThan(
+    await naturalBar.evaluate((element) => element.getBoundingClientRect().top),
+  );
+  await naturalThumb.scrollIntoViewIfNeeded();
+  const thumbBox = await naturalThumb.boundingBox();
+  expect(thumbBox).not.toBeNull();
+  await page.mouse.move(thumbBox!.x + thumbBox!.width / 2, thumbBox!.y + thumbBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(thumbBox!.x + thumbBox!.width / 2, thumbBox!.y + thumbBox!.height / 2 + 120, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => natural.evaluate((element) => element.scrollTop)).toBeGreaterThan(180);
+  await natural.evaluate((element) => { element.scrollTop = 0; });
+  await naturalBar.scrollIntoViewIfNeeded();
+  const barBox = await naturalBar.boundingBox();
+  expect(barBox).not.toBeNull();
+  await page.mouse.click(barBox!.x + barBox!.width / 2, barBox!.y + barBox!.height - 5);
+  await expect.poll(() => natural.evaluate((element) => element.scrollTop)).toBeGreaterThan(180);
 
   const flow = page.locator("#flow-list .ms-object-box");
   await expect(flow).toHaveCount(3);

@@ -17,6 +17,7 @@ test("scrolls both axes and places objects at the shared layout stops", async ({
 
   await vertical.evaluate((element) => { element.scrollTop = 30; });
   await expect.poll(() => vertical.evaluate((element) => element.scrollTop)).toBe(30);
+  await expect(page.locator("#scrolling-events")).toHaveText("moving,idle,");
   expect(await horizontal.evaluate((element) => element.scrollLeft)).toBe(0);
 
   await horizontal.dispatchEvent("wheel", { deltaY: 25, deltaX: 0 });

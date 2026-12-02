@@ -280,7 +280,15 @@ it("requires one slider menu marker per viewport page", () => {
       <article>Second</article>
     </MorphScroll>,
     document.createElement("div"),
-  )).toThrow("one marker per viewport page");
+  )).toThrow("one marker per page");
+  app.dispose();
+});
+
+it("accepts the short controls form for a scroll", () => {
+  const app = createApp();
+  const host = document.createElement("div");
+  app.render(<MorphScroll size={100} controls={["wheel", "drag"]}><article>Content</article></MorphScroll>, host);
+  expect(host.querySelector<HTMLElement>(".ms-viewport")?.style.cursor).toBe("grab");
   app.dispose();
 });
 

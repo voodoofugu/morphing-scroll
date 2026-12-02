@@ -11,7 +11,9 @@ createApp(
         direction="x"
         mode="slider"
         pages="object"
-        controls={{ arrows: true, drag: true }}
+        edge={{ size: 20 }}
+        trackVisibility
+        controls={{ arrows: true, drag: true, bar: { element: [<span>One</span>, <span>Two</span>, <span>Three</span>], edgeGap: -40 } }}
         objects={{ size: ["firstChild", "firstChild"], gap: 10 }}
         onScrollPosition={(_left, _top, max) => {
           const output = document.querySelector("#metrics");

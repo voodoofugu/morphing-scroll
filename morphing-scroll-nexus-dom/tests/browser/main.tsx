@@ -31,7 +31,11 @@ const LiveList = component(
 
 createApp(
   <div>
-    <MorphScroll size={[200, 100]} objects={{ size: [200, 40], gap: 10 }}>
+    <output id="scrolling-events" />
+    <MorphScroll size={[200, 100]} objects={{ size: [200, 40], gap: 10 }} onScrollingChange={(moving) => {
+      const output = document.querySelector("#scrolling-events");
+      if (output) output.textContent += moving ? "moving," : "idle,";
+    }}>
       <div>One</div>
       <div>Two</div>
       <div>Three</div>

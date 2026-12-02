@@ -13,6 +13,10 @@
   and viewport-sized cells.
 - Add mouse and pen content dragging with page settling and click suppression
   after a completed drag.
+- Add custom scroll thumbs with track clicking and dragging, plus page markers
+  for object sliders. Accept the short controls array.
+- Report object visibility and before/after edge presence for application CSS.
+- Report scrolling activity and its idle transition.
 - Add virtual rendering for static JSX and reactive store lists with keyed DOM retention.
 - Port `ResizeTracker` and `IntersectionTracker`.
 - Add a standalone browser playground for local integration checks.

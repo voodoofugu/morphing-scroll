@@ -41,6 +41,7 @@ button:focus-visible, .ms-viewport:focus-visible { outline: 2px solid #ff9a67; o
 .menu-slide h3 { font-size: 1.5rem; }
 .ms-slider-element[aria-current="page"] { border-color: #ff9a67; background: #6a4537; }
 .menu-arrow-icon { color: #ff9a67; font-size: 24px; line-height: 1; }
+.demo-thumb { display: block; width: 8px; height: 100%; border-radius: 999px; background: #ff9a67; }
 .long-object { padding: 18px; border: 1px solid #4b5668; background: #27303e; border-radius: 10px; }
 .long-object p { padding: 12px 0; border-bottom: 1px solid #3b4656; }
 .long-object p:last-child { border-bottom: 0; }

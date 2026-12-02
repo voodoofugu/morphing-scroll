@@ -232,7 +232,7 @@ createApp(
         <h2>One long object</h2>
         <p>The default object size fills the width and takes its height from content.</p>
         <div className="scroll-frame">
-          <MorphScroll className="demo-scroll" size="auto">
+          <MorphScroll className="demo-scroll" size="auto" controls={{ bar: { element: <span className="demo-thumb" />, edgeGap: 6, trackGap: 8, thumbMinSize: 32 } }}>
             <article className="long-object">
               {Array.from({ length: 16 }, (_, index) => (
                 <p key={index}><strong>{String(index + 1).padStart(2, "0")}</strong> A section of flowing content with its own natural height.</p>

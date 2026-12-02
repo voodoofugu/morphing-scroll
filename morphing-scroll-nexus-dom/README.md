@@ -104,8 +104,7 @@ the viewport has focus use those same stops:
 
 `sliderMenu` uses viewport-sized pages by default. Give `controls.bar` one
 marker per slide. Clicking a marker, using an arrow button, dragging with a
-mouse, or pressing an
-arrow key while the viewport is focused selects the same page. The current
+mouse, or pressing an arrow key while the viewport is focused selects the same page. The current
 marker has `aria-current="page"`:
 
 ```tsx
@@ -141,11 +140,16 @@ marker has `aria-current="page"`:
 | `pages` | `"viewport" \| "object" \| { basis: "viewport" \| "object"; align?: "start" \| "center" \| "end" }` | Page stops for slider modes. Object pages require static, first-child-measured objects. |
 | `controls.arrows` | `boolean \| { element: JSX; size?: number }` | Add previous and next page buttons in slider modes. One right-facing element is mirrored or rotated for the previous and vertical buttons. |
 | `controls.drag` | `boolean` | Drag scrollable content with a mouse or pen. Touch continues to use native browser scrolling. |
-| `controls.bar` | `JSX[] \| { element: JSX[]; edgeGap?: number }` | Custom page markers in `sliderMenu`. Supply one marker per viewport page. |
+| `controls.bar` | `JSX \| JSX[] \| { element: JSX \| JSX[]; edgeGap?: number; trackGap?: number; thumbMinSize?: number }` | One custom draggable thumb in scroll mode, or one marker per page in slider modes. |
+| `controls.wheel` | `boolean` | Map a vertical wheel to horizontal scrolling. Defaults to on in scroll mode and off in slider modes. |
+| `controls.keys` | `boolean \| { mode: "focus" }` | Enable page stepping from the focused viewport in slider modes. |
 | `initialPosition` | `number \| [x, y]` | Initial scroll position in pixels. Default `0`. |
 | `render` | `"virtual" \| { mode: "virtual"; rootMargin?: number }` | Virtualize fixed-size objects. |
+| `trackVisibility` | `boolean` | Set `--ms-content-visibility` from `0` to `1` on each mounted object according to its visible fraction. |
+| `edge.size` | `number` | Add before and after `.ms-edge` overlays with `--ms-edge-visibility` set to `0` or `1`. Style their appearance in the application. |
 | `className` | `string` | Class on the outer element. |
 | `onScrollPosition` | `(left, top, max, overscroll) => void` | Reports pixels. `overscroll` is `{ x: 0, y: 0 }` in this version. |
+| `onScrollingChange` | `(moving: boolean) => void` | Reports the start of scrolling and an idle state after 120 ms without a scroll event. |
 
 `ResizeTracker` observes its wrapper's content-box size and calls
 `onResize(rect)`. Its `measure` prop accepts `"inner"` (default),
@@ -153,6 +157,21 @@ marker has `aria-current="page"`:
 calls `onIntersection(entry)`; it accepts `root`, `threshold`, and
 `rootMargin`. A two-number `rootMargin` is `[x, y]` in pixels.
 Both trackers accept `className`, `style`, and `children`.
+
+A short `controls` array such as `["wheel", "drag"]` enables those controls.
+For a custom scroll thumb, pass one JSX element; `edgeGap` positions its track
+from the viewport edge, `trackGap` shortens both ends, and `thumbMinSize`
+sets the minimum thumb length. The native scrollbar is hidden while this bar
+is shown:
+
+```tsx
+<MorphScroll
+  size="auto"
+  controls={{ bar: { element: <span className="thumb" />, edgeGap: 8, trackGap: 10, thumbMinSize: 100 } }}
+>
+  <article>Long page content</article>
+</MorphScroll>
+```
 
 ## Current limits
 
@@ -163,10 +182,10 @@ restored.
 
 `"firstChild"` is available only for static JSX children without virtual
 rendering. Object pages currently require it along the scroll axis. Measured
-virtualization, hybrid scrolling, lazy rendering, drag momentum and nested gesture handoff, custom scroll
-thumbs, arrow space reservation, edges, loops, and the other 3.x
-controls are not implemented. This version uses the browser's native scrolling
-and scrollbar.
+virtualization, hybrid scrolling, lazy rendering, drag momentum, nested gesture
+handoff, arrow space reservation, loops, and the other 3.x controls are
+not implemented. This version uses native browser scrolling beneath its
+optional custom bar.
 
 ## License
 

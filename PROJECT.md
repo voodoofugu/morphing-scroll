@@ -45,8 +45,8 @@ React and `morphing-scroll`. Its scroll usage is a practical parity target:
 
 | Host use | Required next capability |
 | --- | --- |
-| Page and mobile menu | Natural-height scroll, custom bar, touch and keyboard input |
-| Experience rail | Drag, custom marker bar, visibility; `"firstChild"` object pages and centering are available |
+| Page and mobile menu | Pull-to-refresh overscroll; natural-height scroll, custom thumb, native touch and keyboard input, and scrolling activity are available |
+| Experience rail | Drag momentum and nested gesture handoff; object-page markers, visibility, edge signals, `"firstChild"` sizing, and centering are available |
 | Open-source slider | Drag momentum and nested gesture handoff; mouse drag, viewport pages, `sliderMenu`, marker bar, and custom arrows are available |
 | Canvas and header | `ResizeTracker` and `IntersectionTracker` (ported) |
 
@@ -65,10 +65,13 @@ so page, bar, arrow, and gesture paths cannot disagree about the active stop.
 The viewport-page `sliderMenu` slice now uses that model for marker clicks,
 arrows, and keys. One JSX marker is required per slide; `aria-current="page"`
 tracks the active stop. Its cell size follows the viewport and a resize keeps
-the logical page. Native scrolling and its scrollbar remain; the custom
-scroll thumb, drag momentum, and nested gesture handoff are pending. Mouse and
+the logical page. Scroll mode now supports a custom draggable thumb, while
+object sliders accept one marker per page. Drag momentum and nested gesture
+handoff are pending. Mouse and
 pen drag settle through the page model. One supplied right-facing arrow
 element can be rendered at each end with the appropriate orientation.
+`trackVisibility` writes a visible fraction to each object's CSS variable;
+`edge` exposes before/after visibility on overlay elements for site styling.
 
 The integration exposed a `nexus-dom` style-binding limitation: a `LiveValue`
 nested inside a plain `style` object is silently ignored by `writeStyle`.
