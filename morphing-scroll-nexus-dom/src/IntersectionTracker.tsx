@@ -1,5 +1,5 @@
 import { onCleanup, type Renderable } from "nexus-dom";
-import argsFormatter from "../../src/helpers/argsFormatter.js";
+import argsFormatter from "../../src/helpers/argsFormatter";
 
 type RootMargin =
   | number

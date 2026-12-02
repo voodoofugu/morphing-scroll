@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { component, createApp, store } from "nexus-dom";
+import { renderToString } from "nexus-dom/server";
 import { MorphScroll } from "../src/index.js";
 
 it("places fixed-size objects using the shared layout algorithm", () => {
@@ -92,7 +93,7 @@ it("keeps two horizontal scrolls independent and maps a vertical wheel", () => {
   app.dispose();
 });
 
-it("reports reactive collections until scroll-object reconciliation is implemented", () => {
+it("directs reactive collections to the items API", () => {
   const items = store({ state: { items: [{ id: 1, title: "First" }] } });
   const View = component(
     ({ $ }) => (
@@ -104,7 +105,7 @@ it("reports reactive collections until scroll-object reconciliation is implement
   );
   const app = createApp();
   expect(() => app.render(<View />, document.createElement("div"))).toThrow(
-    "MorphScroll currently accepts static JSX objects only",
+    "Use items and renderItem for a reactive collection",
   );
   app.dispose();
 });
@@ -130,5 +131,143 @@ it("keeps overlapping virtual rows mounted as the window moves", () => {
   expect(rows().map((row) => row.getAttribute("ms-child"))).toEqual(["2", "3", "4"]);
   expect(rows()[0]).toBe(retained);
   expect(host.querySelector<HTMLElement>(".ms-objects-wrapper")?.style.height).toBe("4990px");
+  app.dispose();
+});
+
+it("updates keyed live objects without remounting rows", () => {
+  const model = store({
+    state: {
+      items: [
+        { id: 1, title: "One" },
+        { id: 2, title: "Two" },
+        { id: 3, title: "Three" },
+      ],
+    },
+    acts: ({ list }) => ({
+      rename: () => list("items").replace(0, { id: 1, title: "First" }),
+      move: () => list("items").move(0, 2),
+      append: () => list("items").append({ id: 4, title: "Four" }),
+    }),
+  });
+  let actions: { rename(): void; move(): void; append(): void } | undefined;
+  const View = component(
+    ({ $, acts }) => {
+      actions = acts;
+      return (
+        <MorphScroll
+          size={[200, 100]}
+          objects={{ size: [200, 40] }}
+          items={$.items}
+          renderItem={(item) => <span>{item.map((value) => value.title)}</span>}
+        />
+      );
+    },
+    [model],
+  );
+  const app = createApp();
+  const host = document.createElement("div");
+  const root = app.render(<View />, host, { schedule: "manual" });
+  const row = host.querySelector<HTMLElement>(".ms-object-box")!;
+  expect(row.textContent).toBe("One");
+
+  actions!.rename();
+  root.flush();
+  expect(row.textContent).toBe("First");
+  expect(host.querySelector<HTMLElement>(".ms-object-box")).toBe(row);
+
+  actions!.move();
+  root.flush();
+  expect(row.getAttribute("ms-child")).toBe("3");
+  expect(row.style.transform).toBe("translate(0px, 80px)");
+  const rows = [...host.querySelectorAll(".ms-object-box")];
+  expect(rows[rows.length - 1]).toBe(row);
+
+  actions!.append();
+  root.flush();
+  expect(host.querySelector<HTMLElement>(".ms-objects-wrapper")?.style.height).toBe("160px");
+  expect(host.querySelectorAll(".ms-object-box")).toHaveLength(4);
+  app.dispose();
+});
+
+it("virtualizes a live store list by stable item id", () => {
+  const model = store({
+    state: {
+      items: Array.from({ length: 100 }, (_, index) => ({
+        id: index + 1,
+        title: `Item ${index + 1}`,
+      })),
+    },
+    acts: ({ list }) => ({
+      move: () => list("items").move(1, 99),
+    }),
+  });
+  let move: (() => void) | undefined;
+  const View = component(
+    ({ $, acts }) => {
+      move = acts.move;
+      return (
+        <MorphScroll
+          size={[200, 100]}
+          objects={{ size: [200, 40], gap: 10 }}
+          items={$.items}
+          renderItem={(item) => <span>{item.map((value) => value.title)}</span>}
+          render="virtual"
+        />
+      );
+    },
+    [model],
+  );
+  const app = createApp();
+  const host = document.createElement("div");
+  const root = app.render(<View />, host, { schedule: "manual" });
+  const rows = () => [...host.querySelectorAll<HTMLElement>(".ms-object-box")];
+  expect(rows().map((row) => row.textContent)).toEqual(["Item 1", "Item 2"]);
+
+  const retained = rows()[1];
+  const viewport = host.querySelector<HTMLElement>(".ms-viewport")!;
+  viewport.scrollTop = 75;
+  viewport.dispatchEvent(new Event("scroll"));
+  root.flush();
+  expect(rows().map((row) => row.textContent)).toEqual(["Item 2", "Item 3", "Item 4"]);
+  expect(rows()[0]).toBe(retained);
+
+  move?.();
+  root.flush();
+  expect(rows().map((row) => row.textContent)).toEqual(["Item 3", "Item 4", "Item 5"]);
+  expect(retained.isConnected).toBe(false);
+  app.dispose();
+});
+
+it("hydrates a virtual live list without replacing its object DOM", () => {
+  const model = store({
+    state: {
+      items: [
+        { id: "first", title: "First" },
+        { id: "second", title: "Second" },
+        { id: "third", title: "Third" },
+      ],
+    },
+  });
+  const View = component(
+    ({ $ }) => (
+      <MorphScroll
+        size={[200, 80]}
+        objects={{ size: [200, 40] }}
+        items={$.items}
+        renderItem={(item) => <span>{item.map((value) => value.title)}</span>}
+        render="virtual"
+      />
+    ),
+    [model],
+  );
+  const host = document.createElement("div");
+  host.innerHTML = renderToString(<View />, { hydration: true });
+  const before = [...host.querySelectorAll(".ms-object-box")];
+  expect(before.map((row) => row.textContent)).toEqual(["First", "Second"]);
+
+  const app = createApp();
+  const root = app.hydrate(<View />, host);
+  expect([...host.querySelectorAll(".ms-object-box")]).toEqual(before);
+  root.dispose();
   app.dispose();
 });

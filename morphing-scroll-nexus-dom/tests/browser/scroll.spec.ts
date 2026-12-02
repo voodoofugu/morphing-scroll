@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("scrolls both axes and places objects at the shared layout stops", async ({ page }) => {
   await page.goto("./index.html");
   const scrolls = page.locator("[morph-scroll]");
-  await expect(scrolls).toHaveCount(3);
+  await expect(scrolls).toHaveCount(4);
 
   const vertical = scrolls.nth(0).locator(".ms-viewport");
   const horizontal = scrolls.nth(1).locator(".ms-viewport");
@@ -39,4 +39,21 @@ test("mounts only the visible virtual objects in a real scroll viewport", async 
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toHaveAttribute("ms-child", "11");
   await expect(scroll.locator(".ms-objects-wrapper")).toHaveCSS("height", "49990px");
+});
+
+test("keeps live rows by id while a store reorders the list", async ({ page }) => {
+  await page.goto("./index.html");
+  const scroll = page.locator("[morph-scroll]").nth(3);
+  const viewport = scroll.locator(".ms-viewport");
+  const rows = scroll.locator(".ms-object-box");
+  await expect(rows).toHaveText(["Item 1", "Item 2"]);
+  const retained = await rows.nth(1).elementHandle();
+
+  await viewport.evaluate((element) => { element.scrollTop = 75; });
+  await expect(rows).toHaveText(["Item 2", "Item 3", "Item 4"]);
+  expect(await rows.first().evaluate((element, previous) => element === previous, retained)).toBe(true);
+
+  await page.locator("#move-live").click();
+  await expect(rows).toHaveText(["Item 3", "Item 4", "Item 5"]);
+  await expect(viewport).toHaveJSProperty("scrollTop", 75);
 });

@@ -1,11 +1,12 @@
-import { component, onCleanup, store, type Renderable, type VNode } from "nexus-dom";
-import placeUniformObjects from "../../src/helpers/placeUniformObjects.js";
+import { component, onCleanup, store, type LiveValue, type Renderable, type VNode } from "nexus-dom";
+import placeUniformObjects from "../../src/helpers/placeUniformObjects";
 
 type Vec2 = [x: number, y: number];
 
-export type MorphScrollProps = {
+type IdentifiedItem = { id: string | number };
+
+type BaseProps = {
   className?: string;
-  children?: Renderable;
   direction?: "x" | "y";
   size: number | Vec2;
   objects: {
@@ -21,6 +22,16 @@ export type MorphScrollProps = {
     overscroll: { x: number; y: number },
   ) => void;
 };
+
+export type MorphScrollProps<Item extends IdentifiedItem = IdentifiedItem> =
+  BaseProps & (
+    | { children?: Renderable; items?: never; renderItem?: never }
+    | {
+        items: LiveValue<readonly Item[]>;
+        renderItem: (item: LiveValue<Item>, index: LiveValue<number>) => Renderable;
+        children?: never;
+      }
+  );
 
 const pair = (value: number | Vec2): Vec2 =>
   typeof value === "number" ? [value, value] : value;
@@ -39,7 +50,7 @@ const objectChildren = (children: Renderable): VNode[] => {
     }
     if (child.kind !== "element" && child.kind !== "component") {
       throw new Error(
-        "MorphScroll currently accepts static JSX objects only. Reactive collections need the upcoming list renderer.",
+        "MorphScroll children must be static JSX objects. Use items and renderItem for a reactive collection.",
       );
     }
     result.push(child as VNode);
@@ -52,21 +63,44 @@ const objectChildren = (children: Renderable): VNode[] => {
  * Fixed-size scroll slice. Layout uses the same uniform placement algorithm
  * as the React renderer; further modes will be added against behavior tests.
  */
-export function MorphScroll({
+export function MorphScroll<Item extends IdentifiedItem>({
   className,
   children,
+  items: liveItems,
+  renderItem,
   direction = "y",
   size,
   objects,
   render,
   initialPosition = 0,
   onScrollPosition,
-}: MorphScrollProps) {
+}: MorphScrollProps<Item>) {
+  if (size === undefined) {
+    throw new Error("MorphScroll size is required.");
+  }
+  if (!objects || objects.size === undefined) {
+    throw new Error("MorphScroll objects.size is required.");
+  }
+  if (direction !== "x" && direction !== "y") {
+    throw new Error('MorphScroll 0.1 supports direction "x" or "y".');
+  }
+  if (render && render !== "virtual" && render.mode !== "virtual") {
+    throw new Error('MorphScroll 0.1 supports render: "virtual" only.');
+  }
+  if (liveItems && !renderItem) {
+    throw new Error("MorphScroll renderItem is required when items is provided.");
+  }
   const [width, height] = pair(size);
   const [objectWidth, objectHeight] = pair(objects.size);
   const [gapX, gapY] = pair(objects.gap ?? 0);
   const [initialX, initialY] = pair(initialPosition);
-  const items = objectChildren(children);
+  if (![width, height, objectWidth, objectHeight].every((value) => Number.isFinite(value) && value > 0)) {
+    throw new Error("MorphScroll size and objects.size must contain positive pixel values.");
+  }
+  if (![gapX, gapY, initialX, initialY].every(Number.isFinite)) {
+    throw new Error("MorphScroll gap and initialPosition must contain finite pixel values.");
+  }
+  const items = liveItems ? [] : objectChildren(children);
   const boxes = placeUniformObjects({
     total: items.length,
     direction,
@@ -81,16 +115,42 @@ export function MorphScroll({
   const contentHeight = direction === "y" ? (last?.bottom ?? 0) : Math.max(height, objectHeight);
   const virtual = render === "virtual" ? { rootMargin: 0 } : render;
   const rootMargin = virtual?.rootMargin ?? 0;
+  if (!Number.isFinite(rootMargin) || rootMargin < 0) {
+    throw new Error("MorphScroll render.rootMargin must be a non-negative pixel value.");
+  }
   const step = direction === "x" ? objectWidth + gapX : objectHeight + gapY;
   if (virtual && step <= 0) {
     throw new Error("MorphScroll virtual rendering requires a positive object step.");
   }
-  const visibleAt = (position: number): number[] => {
-    if (!virtual) return [];
+  let indexedList: readonly Item[] | undefined;
+  let indexes = new Map<string | number, number>();
+  const liveList = () => {
+    const list = liveItems!.get();
+    if (list !== indexedList) {
+      const next = new Map<string | number, number>();
+      list.forEach((item, index) => {
+        if (next.has(item.id)) {
+          throw new Error(`MorphScroll items must have unique ids. Duplicate: ${String(item.id)}`);
+        }
+        next.set(item.id, index);
+      });
+      indexedList = list;
+      indexes = next;
+    }
+    return list;
+  };
+  const visibleAt = (position: number): (string | number)[] => {
+    if (!virtual && !liveItems) return [];
+    const list = liveItems ? liveList() : undefined;
     const viewportSize = direction === "x" ? width : height;
-    const first = Math.max(0, Math.floor((position - rootMargin) / step));
-    const end = Math.min(items.length, Math.ceil((position + viewportSize + rootMargin) / step));
-    return Array.from({ length: Math.max(0, end - first) }, (_, offset) => first + offset);
+    const first = virtual ? Math.max(0, Math.floor((position - rootMargin) / step)) : 0;
+    const end = virtual
+      ? Math.min(list?.length ?? items.length, Math.ceil((position + viewportSize + rootMargin) / step))
+      : (list?.length ?? items.length);
+    return Array.from({ length: Math.max(0, end - first) }, (_, offset) => {
+      const index = first + offset;
+      return list ? list[index]!.id : index;
+    });
   };
 
   const local = store({
@@ -99,21 +159,22 @@ export function MorphScroll({
       top: initialY,
       maxX: 0,
       maxY: 0,
-      visible: visibleAt(direction === "x" ? initialX : initialY) as readonly number[],
+      visible: visibleAt(direction === "x" ? initialX : initialY) as readonly (string | number)[],
     },
     acts: ({ set }) => ({
-      report(position: { left: number; top: number; maxX: number; maxY: number; visible: readonly number[] }) {
+      report(position: { left: number; top: number; maxX: number; maxY: number; visible: readonly (string | number)[] }) {
         set(position);
       },
     }),
   });
   let viewport: HTMLDivElement | null = null;
   let observer: ResizeObserver | undefined;
+  let unsubscribeItems: (() => void) | undefined;
 
   const updatePosition = (
     element: HTMLDivElement,
-    previousVisible: readonly number[],
-    set: (next: { left: number; top: number; maxX: number; maxY: number; visible: readonly number[] }) => void,
+    previousVisible: readonly (string | number)[],
+    set: (next: { left: number; top: number; maxX: number; maxY: number; visible: readonly (string | number)[] }) => void,
   ) => {
     const nextVisible = visibleAt(direction === "x" ? element.scrollLeft : element.scrollTop);
     const visible = nextVisible.length === previousVisible.length &&
@@ -134,7 +195,10 @@ export function MorphScroll({
     }, { x: 0, y: 0 });
   };
 
-  onCleanup(() => observer?.disconnect());
+  onCleanup(() => {
+    observer?.disconnect();
+    unsubscribeItems?.();
+  });
 
   const draw = (child: VNode, index: number) => {
     const box = boxes[index]!;
@@ -153,6 +217,46 @@ export function MorphScroll({
       </div>
     );
   };
+  const liveRow = (id: string | number) => {
+    if (!liveItems || !renderItem) return null;
+    liveList();
+    if (!indexes.has(id)) return null;
+    let lastIndex = indexes.get(id) ?? 0;
+    let lastItem = liveList()[lastIndex]!;
+    const index = liveItems.map(() => {
+      liveList();
+      lastIndex = indexes.get(id) ?? lastIndex;
+      return lastIndex;
+    });
+    const item = liveItems.map(() => {
+      liveList();
+      lastItem = liveList()[indexes.get(id) ?? lastIndex] ?? lastItem;
+      return lastItem;
+    });
+    return (
+      <div
+        className="ms-object-box"
+        ms-child={index.map((value) => value + 1)}
+        style={index.map((value) => ({
+          position: "absolute",
+          width: `${objectWidth}px`,
+          height: `${objectHeight}px`,
+          transform: direction === "x"
+            ? `translate(${value * step}px, 0px)`
+            : `translate(0px, ${value * step}px)`,
+        }))}
+      >
+        {renderItem(item, index)}
+      </div>
+    );
+  };
+  const wrapperStyle = liveItems
+    ? liveItems.map((list) => ({
+        position: "relative",
+        width: `${direction === "x" ? Math.max(0, list.length * step - gapX) : Math.max(width, objectWidth)}px`,
+        height: `${direction === "y" ? Math.max(0, list.length * step - gapY) : Math.max(height, objectHeight)}px`,
+      }))
+    : { position: "relative", width: `${contentWidth}px`, height: `${contentHeight}px` };
 
   const View = component(
     ({ $, acts, state }) => (
@@ -171,6 +275,8 @@ export function MorphScroll({
             ref={(node) => {
               observer?.disconnect();
               observer = undefined;
+              unsubscribeItems?.();
+              unsubscribeItems = undefined;
               viewport = node as HTMLDivElement | null;
               if (!viewport) return;
               viewport.scrollLeft = state.left;
@@ -181,6 +287,7 @@ export function MorphScroll({
                 observer = new ResizeObserver(report);
                 observer.observe(current);
               }
+              if (liveItems) unsubscribeItems = liveItems.subscribe(report);
               report();
             }}
             onScroll={(event) => {
@@ -197,11 +304,13 @@ export function MorphScroll({
           >
             <div
               className="ms-objects-wrapper"
-              style={{ position: "relative", width: `${contentWidth}px`, height: `${contentHeight}px` }}
+              style={wrapperStyle}
             >
-              {virtual
+              {liveItems
+                ? $.visible.each((id) => liveRow(id.get()))
+                : virtual
                 ? $.visible.each((index) => {
-                    const position = index.get();
+                    const position = Number(index.get());
                     const child = items[position];
                     return child ? draw(child, position) : null;
                   })
