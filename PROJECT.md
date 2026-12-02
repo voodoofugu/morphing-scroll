@@ -18,8 +18,8 @@ The first `MorphScroll` slice now renders fixed-size objects on one axis,
 using the shared `placeUniformObjects` helper. Its local store retains
 position across a tracked parent update. Unit tests cover layout, isolation
 and restoration; a Chromium test checks actual geometry and wheel scrolling.
-This is deliberately a narrow API while measured objects, lazy rendering,
-sliders and custom controls are ported. Fixed-size virtual rendering keeps
+This is deliberately a narrow API while variable measurement, lazy rendering,
+custom slider controls, and gesture handling are ported. Fixed-size virtual rendering keeps
 visible indices in the local store and uses `$.visible.each` to retain
 overlapping rows as the window moves; Chromium verifies DOM identity.
 `ResizeTracker` and
@@ -46,13 +46,20 @@ React and `morphing-scroll`. Its scroll usage is a practical parity target:
 | Host use | Required next capability |
 | --- | --- |
 | Page and mobile menu | Natural-height scroll, custom bar, touch and keyboard input |
-| Experience rail | `"firstChild"` measurement, object pages, centering, drag, visibility |
+| Experience rail | Drag, custom marker bar, visibility; `"firstChild"` object pages and centering are available |
 | Open-source slider | Viewport pages, `sliderMenu`, marker bar, arrows |
 | Canvas and header | `ResizeTracker` and `IntersectionTracker` (ported) |
 
-The native flow path covers natural-height content. Next, measure object boxes
-with `ResizeObserver` for object pages and virtualized variable sizes; then
-port the existing page model and pointer runtime with browser behavior tests.
+The native flow path covers natural-height content. Static JSX now supports
+`"firstChild"` dimensions: a `ResizeObserver` watches the first child and
+the same cell size is applied to every object. The first object-page slice
+uses the shared `createObjectPageLayout` model in `mode="slider"` with an
+optional center alignment and built-in arrow buttons. Browser tests follow
+every object stop, step by keyboard, and retain the logical page through a
+responsive width change; a vertical case covers page alignment and keyboard
+navigation on the other axis. This path is not yet virtualized or available for
+live items. Next, measure variable object boxes for virtual layouts, then
+port the existing pointer runtime with browser behavior tests.
 Custom controls should read one shared scroll model and issue commands to it,
 so page, bar, arrow, and gesture paths cannot disagree about the active stop.
 

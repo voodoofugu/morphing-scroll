@@ -11,8 +11,13 @@ It is not a drop-in replacement for the React component.
 3. Use `size="auto"` when the parent has a defined size. Omit `objects` for
    naturally sized page content, or use `objects.size` with `"full"` across
    the axis and `"auto"` along it. Virtual rendering still needs a numeric
-   size along the axis. `"firstChild"` sizing is not available yet.
-4. Review the [current limits](./README.md#current-limits) before moving a
+   size along the axis. `"firstChild"` measures static JSX children but cannot
+   be combined with virtual rendering or reactive `items` yet.
+4. A horizontal object slider can use `mode="slider"`,
+   `pages={{ basis: "object", align: "center" }}`, and
+   `controls={{ arrows: true }}`. Custom marker bars and `sliderMenu` are still
+   pending.
+5. Review the [current limits](./README.md#current-limits) before moving a
    3.x use case that depends on controls, gestures, pages, or loops.
 
 The object wrapper keeps the `.ms-content`, `.ms-viewport`,
