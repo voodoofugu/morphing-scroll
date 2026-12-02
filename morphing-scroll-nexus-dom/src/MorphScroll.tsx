@@ -16,7 +16,7 @@ type BaseProps = {
   direction?: "x" | "y";
   mode?: "scroll" | "slider" | "sliderMenu";
   pages?: "viewport" | "object" | { basis: "viewport" | "object"; align?: Align };
-  controls?: { arrows?: ArrowConfig; bar?: BarConfig };
+  controls?: { arrows?: ArrowConfig; bar?: BarConfig; drag?: boolean };
   size: number | Vec2 | "auto";
   objects?: {
     size?: number | [x: ObjectDimension, y: ObjectDimension];
@@ -336,6 +336,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
   let observer: ResizeObserver | undefined;
   let firstObserver: ResizeObserver | undefined;
   let unsubscribeItems: (() => void) | undefined;
+  let removeClickGuard: (() => void) | undefined;
+  let clearClickGuard: ReturnType<typeof setTimeout> | undefined;
+  let suppressClick = false;
+  let drag: { pointerId: number; x: number; y: number; left: number; top: number; moved: boolean } | undefined;
+  let dragController: AbortController | undefined;
 
   const updatePosition = (
     element: HTMLDivElement,
@@ -368,6 +373,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
     observer?.disconnect();
     firstObserver?.disconnect();
     unsubscribeItems?.();
+    removeClickGuard?.();
+    dragController?.abort();
+    if (clearClickGuard !== undefined) clearTimeout(clearClickGuard);
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(pageFrame);
   });
 
@@ -382,6 +390,44 @@ export function MorphScroll<Item extends IdentifiedItem>({
     if (!viewport || !pageModel?.count) return;
     const current = direction === "x" ? viewport.scrollLeft : viewport.scrollTop;
     goToPage(pageModel.next(pageModel.pageAt(current), delta));
+  };
+  const endDrag = (event: PointerEvent) => {
+    if (!viewport || !drag || event.pointerId !== drag.pointerId) return;
+    const finished = drag;
+    drag = undefined;
+    dragController?.abort();
+    dragController = undefined;
+    viewport.style.userSelect = "";
+    viewport.style.cursor = controls?.drag ? "grab" : "";
+    if (!finished.moved) return;
+    suppressClick = true;
+    if (clearClickGuard !== undefined) clearTimeout(clearClickGuard);
+    clearClickGuard = setTimeout(() => { suppressClick = false; clearClickGuard = undefined; }, 0);
+    viewport.style.scrollSnapType = pageMode ? `${direction} mandatory` : "";
+    if (!pageModel?.count) return;
+    const distance = direction === "x" ? event.clientX - finished.x : event.clientY - finished.y;
+    const origin = direction === "x" ? finished.left : finished.top;
+    const current = direction === "x" ? viewport.scrollLeft : viewport.scrollTop;
+    let target = pageModel.pageAt(current);
+    if (Math.abs(distance) >= 24 && target === pageModel.pageAt(origin)) {
+      target = pageModel.next(target, distance < 0 ? 1 : -1);
+    }
+    goToPage(target);
+  };
+  const moveDrag = (pointer: PointerEvent) => {
+    if (!viewport || !drag || pointer.pointerId !== drag.pointerId) return;
+    const dx = pointer.clientX - drag.x;
+    const dy = pointer.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      viewport.style.scrollSnapType = "none";
+      viewport.style.userSelect = "none";
+      viewport.style.cursor = "grabbing";
+    }
+    pointer.preventDefault();
+    if (direction === "x") viewport.scrollLeft = drag.left - dx;
+    else viewport.scrollTop = drag.top - dy;
   };
 
   const draw = (
@@ -498,14 +544,28 @@ export function MorphScroll<Item extends IdentifiedItem>({
               overflowY: direction === "y" ? "auto" : "hidden",
               direction: "ltr",
               scrollSnapType: pageMode ? `${direction} mandatory` : undefined,
+              cursor: controls?.drag ? "grab" : undefined,
             }}
             ref={(node) => {
               observer?.disconnect();
               observer = undefined;
               unsubscribeItems?.();
               unsubscribeItems = undefined;
+              removeClickGuard?.();
+              removeClickGuard = undefined;
               viewport = node as HTMLDivElement | null;
               if (!viewport) return;
+              if (controls?.drag) {
+                const current = viewport;
+                const guard = (event: MouseEvent) => {
+                  if (!suppressClick) return;
+                  event.preventDefault();
+                  event.stopImmediatePropagation();
+                  suppressClick = false;
+                };
+                current.addEventListener("click", guard, true);
+                removeClickGuard = () => current.removeEventListener("click", guard, true);
+              }
               viewport.scrollLeft = state.left;
               viewport.scrollTop = state.top;
               const current = viewport;
@@ -523,6 +583,22 @@ export function MorphScroll<Item extends IdentifiedItem>({
             onScroll={(event) => {
               const element = event.currentTarget as HTMLDivElement;
               updatePosition(element, state.visible, acts.report);
+            }}
+            onPointerDown={(event) => {
+              const pointer = event as PointerEvent;
+              if (!controls?.drag || pointer.pointerType === "touch" || pointer.button !== 0 || !viewport || drag) return;
+              const target = pointer.target as Element;
+              if (target.closest(".ms-viewport") !== viewport) return;
+              if (target.closest('[ms-custom-drag], [draggable="true"], [contenteditable], input, textarea, select')) return;
+              if (direction === "x" ? viewport.scrollWidth <= viewport.clientWidth : viewport.scrollHeight <= viewport.clientHeight) return;
+              drag = { pointerId: pointer.pointerId, x: pointer.clientX, y: pointer.clientY, left: viewport.scrollLeft, top: viewport.scrollTop, moved: false };
+              dragController = new AbortController();
+              document.addEventListener("pointermove", moveDrag, { signal: dragController.signal });
+              document.addEventListener("pointerup", endDrag, { signal: dragController.signal });
+              document.addEventListener("pointercancel", endDrag, { signal: dragController.signal });
+            }}
+            onDragStart={(event) => {
+              if (drag) event.preventDefault();
             }}
             onKeyDown={(event) => {
               if (!pageMode || event.target !== event.currentTarget) return;

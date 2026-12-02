@@ -47,7 +47,7 @@ React and `morphing-scroll`. Its scroll usage is a practical parity target:
 | --- | --- |
 | Page and mobile menu | Natural-height scroll, custom bar, touch and keyboard input |
 | Experience rail | Drag, custom marker bar, visibility; `"firstChild"` object pages and centering are available |
-| Open-source slider | Drag; viewport pages, `sliderMenu`, marker bar, and custom arrows are available |
+| Open-source slider | Drag momentum and nested gesture handoff; mouse drag, viewport pages, `sliderMenu`, marker bar, and custom arrows are available |
 | Canvas and header | `ResizeTracker` and `IntersectionTracker` (ported) |
 
 The native flow path covers natural-height content. Static JSX now supports
@@ -66,7 +66,8 @@ The viewport-page `sliderMenu` slice now uses that model for marker clicks,
 arrows, and keys. One JSX marker is required per slide; `aria-current="page"`
 tracks the active stop. Its cell size follows the viewport and a resize keeps
 the logical page. Native scrolling and its scrollbar remain; the custom
-scroll thumb and pointer drag are pending. One supplied right-facing arrow
+scroll thumb, drag momentum, and nested gesture handoff are pending. Mouse and
+pen drag settle through the page model. One supplied right-facing arrow
 element can be rendered at each end with the appropriate orientation.
 
 The integration exposed a `nexus-dom` style-binding limitation: a `LiveValue`

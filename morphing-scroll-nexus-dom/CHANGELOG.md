@@ -11,6 +11,8 @@
 - Add viewport-sized `sliderMenu` pages with custom JSX markers and active page
   semantics, plus custom arrow icons. Use one live style binding for measured
   and viewport-sized cells.
+- Add mouse and pen content dragging with page settling and click suppression
+  after a completed drag.
 - Add virtual rendering for static JSX and reactive store lists with keyed DOM retention.
 - Port `ResizeTracker` and `IntersectionTracker`.
 - Add a standalone browser playground for local integration checks.

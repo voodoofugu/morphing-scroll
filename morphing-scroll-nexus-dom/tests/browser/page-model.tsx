@@ -4,13 +4,14 @@ import { MorphScroll } from "../../src/index.js";
 createApp(
   <>
     <output id="metrics">0</output>
+    <output id="clicks">0</output>
     <div id="frame" style={{ width: "300px", height: "120px" }}>
       <MorphScroll
         size="auto"
         direction="x"
         mode="slider"
         pages="object"
-        controls={{ arrows: true }}
+        controls={{ arrows: true, drag: true }}
         objects={{ size: ["firstChild", "firstChild"], gap: 10 }}
         onScrollPosition={(_left, _top, max) => {
           const output = document.querySelector("#metrics");
@@ -18,7 +19,13 @@ createApp(
         }}
       >
         {[1, 2, 3].map((number) => (
-          <div key={number} style={{ width: number === 2 ? "160px" : "200px", height: number === 2 ? "70px" : "100px" }}>Object {number}</div>
+          <div key={number} style={{ width: number === 2 ? "160px" : "200px", height: number === 2 ? "70px" : "100px" }}>
+            Object {number}
+            {number === 1 && <button onClick={() => {
+              const output = document.querySelector("#clicks");
+              if (output) output.textContent = String(Number(output.textContent) + 1);
+            }}>Open object</button>}
+          </div>
         ))}
       </MorphScroll>
     </div>

@@ -22,6 +22,27 @@ test("keeps the last start-aligned object page reachable after viewport growth",
   await expect.poll(offset).toBeCloseTo(0, 0);
 });
 
+test("mouse drag advances a page without turning a button drag into a click", async ({ page }) => {
+  await page.goto("./page-model.html");
+  const frame = page.locator("#frame");
+  const viewport = frame.locator(".ms-viewport");
+  const button = frame.getByRole("button", { name: "Open object" });
+  await button.click();
+  await expect(page.locator("#clicks")).toHaveText("1");
+
+  const box = await button.boundingBox();
+  expect(box).not.toBeNull();
+  const x = box!.x + box!.width / 2;
+  const y = box!.y + box!.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 110, y, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBe(210);
+  await expect(page.locator("#clicks")).toHaveText("1");
+  await expect(viewport).toHaveCSS("scroll-snap-type", "x mandatory");
+});
+
 test("steps through centered vertical object pages with buttons and keys", async ({ page }) => {
   await page.goto("./page-model.html");
   const frame = page.locator("#vertical-frame");

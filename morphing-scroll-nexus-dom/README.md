@@ -103,7 +103,8 @@ the viewport has focus use those same stops:
 ```
 
 `sliderMenu` uses viewport-sized pages by default. Give `controls.bar` one
-marker per slide. Clicking a marker, using an arrow button, or pressing an
+marker per slide. Clicking a marker, using an arrow button, dragging with a
+mouse, or pressing an
 arrow key while the viewport is focused selects the same page. The current
 marker has `aria-current="page"`:
 
@@ -113,6 +114,7 @@ marker has `aria-current="page"`:
   mode="sliderMenu"
   size="auto"
   controls={{
+    drag: true,
     arrows: { element: <span>➜</span>, size: 44 },
     bar: {
       element: [<span>First</span>, <span>Second</span>],
@@ -138,6 +140,7 @@ marker has `aria-current="page"`:
 | `mode` | `"scroll" \| "slider" \| "sliderMenu"` | Default `"scroll"`. Slider modes use viewport pages unless `pages` selects objects. |
 | `pages` | `"viewport" \| "object" \| { basis: "viewport" \| "object"; align?: "start" \| "center" \| "end" }` | Page stops for slider modes. Object pages require static, first-child-measured objects. |
 | `controls.arrows` | `boolean \| { element: JSX; size?: number }` | Add previous and next page buttons in slider modes. One right-facing element is mirrored or rotated for the previous and vertical buttons. |
+| `controls.drag` | `boolean` | Drag scrollable content with a mouse or pen. Touch continues to use native browser scrolling. |
 | `controls.bar` | `JSX[] \| { element: JSX[]; edgeGap?: number }` | Custom page markers in `sliderMenu`. Supply one marker per viewport page. |
 | `initialPosition` | `number \| [x, y]` | Initial scroll position in pixels. Default `0`. |
 | `render` | `"virtual" \| { mode: "virtual"; rootMargin?: number }` | Virtualize fixed-size objects. |
@@ -160,7 +163,7 @@ restored.
 
 `"firstChild"` is available only for static JSX children without virtual
 rendering. Object pages currently require it along the scroll axis. Measured
-virtualization, hybrid scrolling, lazy rendering, drag gestures, custom scroll
+virtualization, hybrid scrolling, lazy rendering, drag momentum and nested gesture handoff, custom scroll
 thumbs, arrow space reservation, edges, loops, and the other 3.x
 controls are not implemented. This version uses the browser's native scrolling
 and scrollbar.

@@ -17,7 +17,7 @@ It is not a drop-in replacement for the React component.
    `pages={{ basis: "object", align: "center" }}`, and
    `controls={{ arrows: true }}`. For viewport-sized project slides, use
    `mode="sliderMenu"` and pass one JSX marker per slide in `controls.bar`.
-   Custom scroll thumbs, drag gestures, and arrow space reservation are still
+   Custom scroll thumbs, drag momentum and nested gesture handoff, and arrow space reservation are still
    pending.
 5. Review the [current limits](./README.md#current-limits) before moving a
    3.x use case that depends on controls, gestures, pages, or loops.

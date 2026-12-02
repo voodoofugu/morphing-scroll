@@ -199,6 +199,7 @@ createApp(
             mode="sliderMenu"
             size="auto"
             controls={{
+              drag: true,
               arrows: { element: <span className="menu-arrow-icon">➜</span>, size: 44 },
               bar: {
                 element: ["Nexus DOM", "Morphing Scroll", "Styled Atom", "Keytask"].map((name) => <span>{name}</span>),
