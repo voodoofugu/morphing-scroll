@@ -20,6 +20,8 @@
 - Let the outer scroll receive a vertical wheel when a horizontal rail reaches
   its edge.
 - Add virtual rendering for static JSX and reactive store lists with keyed DOM retention.
+- Add lazy rendering for fixed-size static and keyed store collections; visited
+  objects stay mounted and removed keys are released.
 - Port `ResizeTracker` and `IntersectionTracker`.
 - Add a standalone browser playground for local integration checks.
 - Ship ESM and CommonJS builds with declarations and a required `nexus-dom` peer.

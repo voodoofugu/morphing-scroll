@@ -19,7 +19,7 @@ const manifest = {
   types: source.types,
   exports: source.exports,
   peerDependencies: source.peerDependencies,
-  files: ["dist", "README.md", "CHANGELOG.md", "MIGRATION.md", "LICENSE"],
+  files: ["dist", "README.md", "CHANGELOG.md", "MIGRATION.md", "PARITY.md", "LICENSE"],
 };
 
 await rm("publish", { recursive: true, force: true });
@@ -28,5 +28,6 @@ await cp("dist", "publish/dist", { recursive: true });
 await cp("README.md", "publish/README.md");
 await cp("CHANGELOG.md", "publish/CHANGELOG.md");
 await cp("MIGRATION.md", "publish/MIGRATION.md");
+await cp("PARITY.md", "publish/PARITY.md");
 await cp("../LICENSE", "publish/LICENSE");
 await writeFile("publish/package.json", JSON.stringify(manifest, null, 2) + "\n");

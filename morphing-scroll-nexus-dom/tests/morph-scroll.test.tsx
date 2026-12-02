@@ -138,6 +138,66 @@ it("keeps overlapping virtual rows mounted as the window moves", () => {
   app.dispose();
 });
 
+it("keeps previously visited lazy rows mounted while adding new rows", () => {
+  const app = createApp();
+  const host = document.createElement("div");
+  const root = app.render(
+    <MorphScroll size={[200, 100]} objects={{ size: [200, 40], gap: 10 }} render="lazy">
+      {Array.from({ length: 20 }, (_, index) => <div key={index}>Item {index}</div>)}
+    </MorphScroll>,
+    host,
+    { schedule: "manual" },
+  );
+  const rows = () => [...host.querySelectorAll<HTMLElement>(".ms-object-box")];
+  expect(rows().map((row) => row.getAttribute("ms-child"))).toEqual(["1", "2"]);
+  const first = rows()[0];
+
+  const viewport = host.querySelector<HTMLElement>(".ms-viewport")!;
+  viewport.scrollTop = 75;
+  viewport.dispatchEvent(new Event("scroll"));
+  root.flush();
+  expect(rows().map((row) => row.getAttribute("ms-child"))).toEqual(["1", "2", "3", "4"]);
+  expect(rows()[0]).toBe(first);
+  app.dispose();
+});
+
+it("keeps lazy store rows by id when their order changes", () => {
+  const model = store({
+    state: { items: Array.from({ length: 5 }, (_, index) => ({ id: index + 1 })) },
+    acts: ({ list }) => ({
+      move: () => list("items").move(0, 4),
+      remove: () => list("items").remove(4),
+    }),
+  });
+  let move: (() => void) | undefined;
+  let remove: (() => void) | undefined;
+  const View = component(({ $, acts }) => {
+    move = acts.move;
+    remove = acts.remove;
+    return <MorphScroll size={[200, 100]} objects={{ size: [200, 40], gap: 10 }} render="lazy"
+      items={$.items} renderItem={(item) => <span>{item.map((value) => value.id)}</span>} />;
+  }, [model]);
+  const app = createApp();
+  const host = document.createElement("div");
+  const root = app.render(<View />, host, { schedule: "manual" });
+  const first = host.querySelector<HTMLElement>(".ms-object-box")!;
+  const viewport = host.querySelector<HTMLElement>(".ms-viewport")!;
+  viewport.scrollTop = 75;
+  viewport.dispatchEvent(new Event("scroll"));
+  root.flush();
+  expect(host.querySelectorAll(".ms-object-box")).toHaveLength(4);
+
+  move?.();
+  root.flush();
+  expect(host.querySelectorAll(".ms-object-box")).toHaveLength(5);
+  expect(first).toHaveProperty("textContent", "1");
+  expect([...host.querySelectorAll(".ms-object-box")].slice(-1)[0]).toBe(first);
+  remove?.();
+  root.flush();
+  expect(host.contains(first)).toBe(false);
+  app.dispose();
+});
+
 it("updates keyed live objects without remounting rows", () => {
   const model = store({
     state: {

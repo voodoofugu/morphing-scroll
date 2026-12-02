@@ -41,6 +41,8 @@ repository, while the staged publish manifest contains only the peer range
 the 0.1 API is approved, `npm run release:publish` checks it and publishes
 `./publish`; this command has not been run. This preview is not feature parity
 with 3.x.
+The new package's `PARITY.md` records each public 3.x capability and its
+remaining implementation work.
 
 `resume-page-nexus-dom` exists as a sibling personal project but still imports
 React and `morphing-scroll`. Its scroll usage is a practical parity target:

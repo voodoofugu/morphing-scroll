@@ -26,7 +26,7 @@ type BaseProps = {
     size?: number | [x: ObjectDimension, y: ObjectDimension];
     gap?: number | Vec2;
   };
-  render?: "virtual" | { mode: "virtual"; rootMargin?: number };
+  render?: "virtual" | "lazy" | { mode: "virtual" | "lazy"; rootMargin?: number };
   trackVisibility?: boolean;
   edge?: { size: number };
   initialPosition?: number | Vec2;
@@ -126,8 +126,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
         pages.align !== undefined && !["start", "center", "end"].includes(pages.align))) {
     throw new Error('MorphScroll pages requires basis "viewport" or "object" and a valid align value.');
   }
-  if (render && render !== "virtual" && render.mode !== "virtual") {
-    throw new Error('MorphScroll 0.1 supports render: "virtual" only.');
+  if (render && render !== "virtual" && render !== "lazy" && render.mode !== "virtual" && render.mode !== "lazy") {
+    throw new Error('MorphScroll render mode must be "virtual" or "lazy".');
   }
   if (edge && (!Number.isFinite(edge.size) || edge.size <= 0)) {
     throw new Error("MorphScroll edge.size must be a positive pixel value.");
@@ -262,23 +262,25 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const contentHeight = direction === "y"
     ? flowLayout ? "max-content" : `${last?.bottom ?? 0}px`
     : fullHeight ? "100%" : firstHeight ? "max-content" : `${objectHeight}px`;
-  const virtual = render === "virtual" ? { rootMargin: 0 } : render;
-  const rootMargin = virtual?.rootMargin ?? 0;
+  const renderMode = typeof render === "string" ? render : render?.mode;
+  const windowed = typeof render === "object" ? render : render ? { rootMargin: 0 } : undefined;
+  const rootMargin = windowed?.rootMargin ?? 0;
   if (!Number.isFinite(rootMargin) || rootMargin < 0) {
     throw new Error("MorphScroll render.rootMargin must be a non-negative pixel value.");
   }
   const step = direction === "x" ? objectWidth + gapX : objectHeight + gapY;
-  if (virtual && measured) {
-    throw new Error('MorphScroll virtual rendering with objects.size "firstChild" is not available yet.');
+  if (windowed && measured) {
+    throw new Error('MorphScroll windowed rendering with objects.size "firstChild" is not available yet.');
   }
-  if (virtual && flowLayout) {
-    throw new Error('MorphScroll virtual rendering requires a numeric objects.size along the scroll axis.');
+  if (windowed && flowLayout) {
+    throw new Error('MorphScroll windowed rendering requires a numeric objects.size along the scroll axis.');
   }
-  if (virtual && step <= 0) {
-    throw new Error("MorphScroll virtual rendering requires a positive object step.");
+  if (windowed && step <= 0) {
+    throw new Error("MorphScroll windowed rendering requires a positive object step.");
   }
   let indexedList: readonly Item[] | undefined;
   let indexes = new Map<string | number, number>();
+  const loaded = new Set<string | number>();
   const liveList = () => {
     const list = liveItems!.get();
     if (list !== indexedList) {
@@ -289,22 +291,29 @@ export function MorphScroll<Item extends IdentifiedItem>({
         }
         next.set(item.id, index);
       });
+      if (renderMode === "lazy") {
+        for (const id of loaded) if (!next.has(id)) loaded.delete(id);
+      }
       indexedList = list;
       indexes = next;
     }
     return list;
   };
   const visibleAt = (position: number, viewportSize: number): (string | number)[] => {
-    if (!virtual && !liveItems) return [];
+    if (!windowed && !liveItems) return [];
     const list = liveItems ? liveList() : undefined;
-    const first = virtual ? Math.max(0, Math.floor((position - rootMargin) / step)) : 0;
-    const end = virtual
+    const first = windowed ? Math.max(0, Math.floor((position - rootMargin) / step)) : 0;
+    const end = windowed
       ? Math.min(list?.length ?? items.length, Math.ceil((position + viewportSize + rootMargin) / step))
       : (list?.length ?? items.length);
-    return Array.from({ length: Math.max(0, end - first) }, (_, offset) => {
+    const visible = Array.from({ length: Math.max(0, end - first) }, (_, offset) => {
       const index = first + offset;
       return list ? list[index]!.id : index;
     });
+    if (renderMode !== "lazy") return visible;
+    visible.forEach((id) => loaded.add(id));
+    return list ? list.map((item) => item.id).filter((id) => loaded.has(id))
+      : items.map((_, index) => index).filter((index) => loaded.has(index));
   };
 
   const local = store({
@@ -785,7 +794,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
             >
               {liveItems
                 ? $.visible.each((id) => liveRow(id.get()))
-                : virtual
+                : windowed
                 ? $.visible.each((index) => {
                     const position = Number(index.get());
                     const child = items[position];

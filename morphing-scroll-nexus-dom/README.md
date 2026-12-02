@@ -4,6 +4,7 @@ A `nexus-dom` renderer for Morphing Scroll. Version 0.1 covers one-axis native
 scrolling, fixed-size virtualization, and naturally sized objects. It has a
 smaller API than `morphing-scroll` 3.x. This is an integration preview; the
 package is not ready to replace the React library in all its use cases.
+The [parity checklist](./PARITY.md) tracks the remaining 3.x behavior.
 
 ## Installation
 
@@ -70,9 +71,11 @@ binding. For static content, pass JSX children instead; each child is one
 scroll object, and fragments and arrays are flattened.
 
 `render="virtual"` mounts only objects near the viewport and keeps
-overlapping rows mounted as the window moves. Use
+overlapping rows mounted as the window moves. `render="lazy"` also mounts
+nearby objects but keeps them after they leave. Both work with static JSX or
+keyed store items. Use
 `render={{ mode: "virtual", rootMargin: 100 }}` to mount objects before they
-reach the viewport. Virtual rendering requires a numeric object size along
+reach the viewport. Windowed rendering requires a numeric object size along
 the scroll axis.
 
 For page content with a natural height, omit `objects` and put one JSX object
@@ -148,7 +151,7 @@ marker has `aria-current="page"`:
 | `controls.wheel` | `boolean` | Map a vertical wheel to horizontal scrolling. At the rail edge, the wheel can scroll an outer page. Defaults to on in scroll mode and off in slider modes. |
 | `controls.keys` | `boolean \| { mode: "focus" }` | Enable page stepping from the focused viewport in slider modes. |
 | `initialPosition` | `number \| [x, y]` | Initial scroll position in pixels. Default `0`. |
-| `render` | `"virtual" \| { mode: "virtual"; rootMargin?: number }` | Virtualize fixed-size objects. |
+| `render` | `"virtual" \| "lazy" \| { mode: "virtual" \| "lazy"; rootMargin?: number }` | Window fixed-size objects. Lazy mode keeps previously mounted objects. |
 | `trackVisibility` | `boolean` | Set `--ms-content-visibility` from `0` to `1` on each mounted object according to its visible fraction. |
 | `edge.size` | `number` | Add before and after `.ms-edge` overlays with `--ms-edge-visibility` set to `0` or `1`. Style their appearance in the application. |
 | `className` | `string` | Class on the outer element. |
