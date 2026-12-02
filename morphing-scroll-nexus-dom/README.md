@@ -29,6 +29,10 @@ directory. It exercises static and reactive lists, virtual rendering,
 horizontal wheel scrolling, responsive sizing, and both trackers against the
 local `nexus-dom` build.
 
+Maintainers can run `npm run release:check` to test and stage the public
+package. `npm run release:publish` repeats that check and publishes the staged
+`publish` directory. The development package remains private.
+
 ## Example
 
 ```tsx

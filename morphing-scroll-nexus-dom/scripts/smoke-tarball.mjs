@@ -38,6 +38,10 @@ try {
   if (manifest.dependencies?.["nexus-dom"] || manifest.devDependencies?.["nexus-dom"]) {
     throw new Error("The published package must not install or bundle its own nexus-dom.");
   }
+  if (manifest.dependencies?.react || manifest.peerDependencies?.react ||
+      manifest.dependencies?.["react-dom"] || manifest.peerDependencies?.["react-dom"]) {
+    throw new Error("The published package must not require React.");
+  }
   await writeFile(join(host, "esm.mjs"), `
 import { MorphScroll, ResizeTracker, IntersectionTracker } from "morphing-scroll-nexus-dom";
 for (const value of [MorphScroll, ResizeTracker, IntersectionTracker]) {

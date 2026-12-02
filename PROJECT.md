@@ -36,9 +36,11 @@ layout, resize, list edits, DOM retention, and narrow-screen overflow.
 `nexus-dom` is a required peer dependency and is external to
 both bundles. The development package resolves it from the sibling local
 repository, while the staged publish manifest contains only the peer range
-`^1.0.2`. The package remains private in this repository. A publish command
-will be added after the required feature parity is implemented and a matching
-`nexus-dom` version exists on npm. This preview is not feature parity with 3.x.
+`^1.0.2`. The development package remains private in this repository, while
+`package-prepare` stages a public manifest without local dependencies. Once
+the 0.1 API is approved, `npm run release:publish` checks it and publishes
+`./publish`; this command has not been run. This preview is not feature parity
+with 3.x.
 
 `resume-page-nexus-dom` exists as a sibling personal project but still imports
 React and `morphing-scroll`. Its scroll usage is a practical parity target:

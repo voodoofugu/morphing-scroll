@@ -31,7 +31,8 @@
     "build:types": "tsc -p tsconfig.types.json",
     "build": "npm run typecheck && rollup -c && npm run build:types && node scripts/prepare-dist.mjs",
     "package-prepare": "npm run build && node scripts/prepare-publish.mjs && node scripts/smoke-package.mjs && node scripts/smoke-types.mjs && node scripts/smoke-tarball.mjs",
-    "release:check": "npm test && npm run test:e2e && npm run package-prepare && npm pack ./publish --dry-run"
+    "release:check": "npm test && npm run test:e2e && npm run package-prepare && npm pack ./publish --dry-run",
+    "release:publish": "npm run release:check && npm publish ./publish --access public"
   },
   "peerDependencies": {
     "nexus-dom": "^1.0.2"
