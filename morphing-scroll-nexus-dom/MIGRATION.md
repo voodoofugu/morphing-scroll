@@ -10,8 +10,9 @@ It is not a drop-in replacement for the React component.
    Each item needs a unique string or number `id`.
 3. Use `size="auto"` when the parent has a defined size. Omit `objects` for
    naturally sized page content, or use `objects.size` with `"full"` across
-   the axis and `"auto"` along it. Virtual and lazy rendering still need a numeric
-   size along the axis. `"firstChild"` measures static JSX children but cannot
+   the axis and `"auto"` along it. Static JSX can use measured `"auto"` with
+   virtual or lazy rendering; keyed live items still need a numeric axis size.
+   `"firstChild"` measures static JSX children but cannot
    be combined with virtual rendering or reactive `items` yet.
 4. A horizontal object slider can use `mode="slider"`,
    `pages={{ basis: "object", align: "center" }}`, and

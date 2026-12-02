@@ -18,8 +18,8 @@ The first `MorphScroll` slice now renders fixed-size objects on one axis,
 using the shared `placeUniformObjects` helper. Its local store retains
 position across a tracked parent update. Unit tests cover layout, isolation
 and restoration; a Chromium test checks actual geometry and wheel scrolling.
-This is deliberately a narrow API while variable measurement, lazy rendering,
-custom slider controls, and gesture handling are ported. Fixed-size virtual rendering keeps
+This is deliberately a narrow API while the remaining measured layouts,
+controls, and gesture handling are ported. Fixed-size virtual rendering keeps
 visible indices in the local store and uses `$.visible.each` to retain
 overlapping rows as the window moves; Chromium verifies DOM identity.
 `ResizeTracker` and
@@ -62,8 +62,12 @@ optional center alignment and built-in arrow buttons. Browser tests follow
 every object stop, step by keyboard, and retain the logical page through a
 responsive width change; a vertical case covers page alignment and keyboard
 navigation on the other axis. This path is not yet virtualized or available for
-live items. Next, measure variable object boxes for virtual layouts, then
-port the existing pointer runtime with browser behavior tests.
+live items. Static JSX now also uses a sparse measured one-axis layout for
+virtual natural-size objects; later rows shift when an observed child grows.
+Measured lazy lists preserve the visible position when an earlier mounted
+object grows.
+Keyed measured lists and the remaining pointer runtime still need browser
+behavior tests.
 Custom controls should read one shared scroll model and issue commands to it,
 so page, bar, arrow, and gesture paths cannot disagree about the active stop.
 The viewport-page `sliderMenu` slice now uses that model for marker clicks,

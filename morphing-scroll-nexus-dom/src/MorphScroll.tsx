@@ -1,6 +1,7 @@
 import { component, onCleanup, store, type LiveValue, type Renderable, type VNode } from "nexus-dom";
 import placeUniformObjects from "../../src/helpers/placeUniformObjects";
 import { createObjectPageLayout, createViewportPageModel, type PageModel } from "../../src/helpers/createPageModel";
+import { VariableAxisLayout } from "./variableAxisLayout.js";
 
 type Vec2 = [x: number, y: number];
 type ObjectDimension = number | "full" | "auto" | "firstChild";
@@ -264,6 +265,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
     : fullHeight ? "100%" : firstHeight ? "max-content" : `${objectHeight}px`;
   const renderMode = typeof render === "string" ? render : render?.mode;
   const windowed = typeof render === "object" ? render : render ? { rootMargin: 0 } : undefined;
+  const variableWindow = Boolean(windowed && !pageMode && (direction === "x" ? autoWidth : autoHeight));
+  if (variableWindow && liveItems) {
+    throw new Error("MorphScroll measured windowing currently requires static JSX objects.");
+  }
+  const variableLayout = variableWindow ? new VariableAxisLayout(items.length, 50, direction === "x" ? gapX : gapY) : undefined;
   const rootMargin = windowed?.rootMargin ?? 0;
   if (!Number.isFinite(rootMargin) || rootMargin < 0) {
     throw new Error("MorphScroll render.rootMargin must be a non-negative pixel value.");
@@ -272,10 +278,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
   if (windowed && measured) {
     throw new Error('MorphScroll windowed rendering with objects.size "firstChild" is not available yet.');
   }
-  if (windowed && flowLayout) {
+  if (windowed && flowLayout && !variableWindow) {
     throw new Error('MorphScroll windowed rendering requires a numeric objects.size along the scroll axis.');
   }
-  if (windowed && step <= 0) {
+  if (windowed && !variableWindow && step <= 0) {
     throw new Error("MorphScroll windowed rendering requires a positive object step.");
   }
   let indexedList: readonly Item[] | undefined;
@@ -302,10 +308,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const visibleAt = (position: number, viewportSize: number): (string | number)[] => {
     if (!windowed && !liveItems) return [];
     const list = liveItems ? liveList() : undefined;
-    const first = windowed ? Math.max(0, Math.floor((position - rootMargin) / step)) : 0;
-    const end = windowed
+    const [first, end] = variableLayout
+      ? variableLayout.range(position, viewportSize, rootMargin)
+      : [windowed ? Math.max(0, Math.floor((position - rootMargin) / step)) : 0, windowed
       ? Math.min(list?.length ?? items.length, Math.ceil((position + viewportSize + rootMargin) / step))
-      : (list?.length ?? items.length);
+      : (list?.length ?? items.length)];
     const visible = Array.from({ length: Math.max(0, end - first) }, (_, offset) => {
       const index = first + offset;
       return list ? list[index]!.id : index;
@@ -325,11 +332,35 @@ export function MorphScroll<Item extends IdentifiedItem>({
       metrics: { firstWidth: 0, firstHeight: 0, viewportWidth: 0, viewportHeight: 0 } as Metrics,
       barMetrics: { position: 0, max: 0, viewport: 0 } as BarMetrics,
       edges: { before: false, after: false },
+      layoutVersion: 0,
       insets: [0, 0] as Vec2,
       activePage: 0,
       visible: visibleAt(direction === "x" ? initialX : initialY, direction === "x" ? width : height) as readonly (string | number)[],
     },
     acts: ({ get, set }) => {
+      const reportPosition = (position: { left: number; top: number; maxX: number; maxY: number; visible: readonly (string | number)[] }) => {
+        set(position);
+        if (thumbConfig) {
+          const next = { position: direction === "x" ? position.left : position.top,
+            max: direction === "x" ? position.maxX : position.maxY,
+            viewport: direction === "x" ? viewport?.clientWidth ?? 0 : viewport?.clientHeight ?? 0 };
+          const previous = get("barMetrics");
+          if (next.position !== previous.position || next.max !== previous.max || next.viewport !== previous.viewport) {
+            set({ barMetrics: next });
+          }
+        }
+        if (edge) {
+          const axisPosition = direction === "x" ? position.left : position.top;
+          const axisMax = direction === "x" ? position.maxX : position.maxY;
+          const next = { before: axisPosition > 0.5, after: axisPosition < axisMax - 0.5 };
+          const previous = get("edges");
+          if (next.before !== previous.before || next.after !== previous.after) set({ edges: next });
+        }
+        if (pageModel) {
+          const active = pageModel.pageAt(direction === "x" ? position.left : position.top);
+          if (active !== get("activePage")) set({ activePage: active });
+        }
+      };
       const recalculate = (measuredWidth: number, measuredHeight: number, viewportWidth: number, viewportHeight: number) => {
         const layout = calculatePages(measuredWidth, measuredHeight, viewportWidth, viewportHeight);
         if (!layout) return;
@@ -344,32 +375,36 @@ export function MorphScroll<Item extends IdentifiedItem>({
             const target = pageModel.targetAt(active);
             if (direction === "x") viewport.scrollLeft = target;
             else viewport.scrollTop = target;
-            updatePosition(viewport, get("visible"), (position) => set(position));
+            updatePosition(viewport, get("visible"), reportPosition);
           });
         }
       };
       return {
-        report(position: { left: number; top: number; maxX: number; maxY: number; visible: readonly (string | number)[] }) {
-          set(position);
-          if (thumbConfig) {
-            const next = { position: direction === "x" ? position.left : position.top,
-              max: direction === "x" ? position.maxX : position.maxY,
-              viewport: direction === "x" ? viewport?.clientWidth ?? 0 : viewport?.clientHeight ?? 0 };
-            const previous = get("barMetrics");
-            if (next.position !== previous.position || next.max !== previous.max || next.viewport !== previous.viewport) {
-              set({ barMetrics: next });
-            }
+        report: reportPosition,
+        measureVariable(index: number, size: number) {
+          const previousSize = variableLayout?.getSize(index) ?? 0;
+          const previousEnd = (variableLayout?.offset(index) ?? 0) + previousSize;
+          if (!variableLayout?.setSize(index, size)) return;
+          if (viewport && previousEnd <= (direction === "x" ? viewport.scrollLeft : viewport.scrollTop)) {
+            pendingAnchor += size - previousSize;
           }
-          if (edge) {
-            const axisPosition = direction === "x" ? position.left : position.top;
-            const axisMax = direction === "x" ? position.maxX : position.maxY;
-            const next = { before: axisPosition > 0.5, after: axisPosition < axisMax - 0.5 };
-            const previous = get("edges");
-            if (next.before !== previous.before || next.after !== previous.after) set({ edges: next });
-          }
-          if (pageModel) {
-            const active = pageModel.pageAt(direction === "x" ? position.left : position.top);
-            if (active !== get("activePage")) set({ activePage: active });
+          set({ layoutVersion: get("layoutVersion") + 1 });
+          if (!viewport) return;
+          const current = viewport;
+          const position = direction === "x" ? current.scrollLeft : current.scrollTop;
+          const extent = direction === "x" ? current.clientWidth : current.clientHeight;
+          set({ visible: visibleAt(position, extent) });
+          if (typeof requestAnimationFrame === "function") {
+            cancelAnimationFrame(variableFrame);
+            variableFrame = requestAnimationFrame(() => {
+              if (viewport !== current) return;
+              if (pendingAnchor) {
+                if (direction === "x") current.scrollLeft += pendingAnchor;
+                else current.scrollTop += pendingAnchor;
+                pendingAnchor = 0;
+              }
+              updatePosition(current, get("visible"), reportPosition);
+            });
           }
         },
         measure(width: number, height: number) {
@@ -399,6 +434,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
   let dragController: AbortController | undefined;
   let thumbController: AbortController | undefined;
   let visibilityFrame = 0;
+  let variableFrame = 0;
+  let pendingAnchor = 0;
+  const variableObservers = new Map<number, ResizeObserver>();
   let scrollIdleTimer: ReturnType<typeof setTimeout> | undefined;
   let scrolling = false;
 
@@ -473,10 +511,13 @@ export function MorphScroll<Item extends IdentifiedItem>({
     removeClickGuard?.();
     dragController?.abort();
     thumbController?.abort();
+    for (const watched of variableObservers.values()) watched.disconnect();
+    variableObservers.clear();
     if (scrollIdleTimer !== undefined) clearTimeout(scrollIdleTimer);
     if (clearClickGuard !== undefined) clearTimeout(clearClickGuard);
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(pageFrame);
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(visibilityFrame);
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(variableFrame);
   });
 
   const goToPage = (page: number) => {
@@ -583,14 +624,31 @@ export function MorphScroll<Item extends IdentifiedItem>({
     child: VNode,
     index: number,
     metrics: LiveValue<Metrics>,
+    layoutVersion: LiveValue<number>,
     measure: (width: number, height: number) => void,
+    measureVariable: (index: number, size: number) => void,
   ) => {
     const box = boxes[index];
     return (
       <div
         className="ms-object-box"
         ms-child={index + 1}
-        ref={index === 0 && measured ? (node) => {
+        ref={variableLayout ? (node) => {
+          variableObservers.get(index)?.disconnect();
+          variableObservers.delete(index);
+          if (!node) return;
+          const element = node as HTMLDivElement;
+          const read = () => {
+            const rect = element.getBoundingClientRect();
+            measureVariable(index, direction === "x" ? rect.width : rect.height);
+          };
+          if (typeof ResizeObserver !== "undefined") {
+            const watcher = new ResizeObserver(read);
+            variableObservers.set(index, watcher);
+            watcher.observe(element);
+          }
+          read();
+        } : index === 0 && measured ? (node) => {
           firstObserver?.disconnect();
           firstObserver = undefined;
           const child = (node as HTMLDivElement | null)?.firstElementChild;
@@ -605,7 +663,12 @@ export function MorphScroll<Item extends IdentifiedItem>({
           }
           read();
         } : undefined}
-        style={metrics.map(({ firstWidth: measuredWidth, firstHeight: measuredHeight, viewportWidth, viewportHeight }) => ({
+        style={variableLayout ? layoutVersion.map(() => ({
+          position: "absolute",
+          width: fullWidth ? "100%" : autoWidth ? "max-content" : `${objectWidth}px`,
+          height: fullHeight ? "100%" : autoHeight ? "max-content" : `${objectHeight}px`,
+          transform: direction === "x" ? `translate(${variableLayout.offset(index)}px, 0px)` : `translate(0px, ${variableLayout.offset(index)}px)`,
+        })) : metrics.map(({ firstWidth: measuredWidth, firstHeight: measuredHeight, viewportWidth, viewportHeight }) => ({
           position: flowLayout ? "relative" : "absolute",
           width: firstWidth ? measuredWidth > 0 ? `${measuredWidth}px` : "max-content" : fullWidth ? direction === "x" ? `${viewportWidth}px` : "100%" : autoWidth ? "max-content" : `${objectWidth}px`,
           height: firstHeight ? measuredHeight > 0 ? `${measuredHeight}px` : "max-content" : fullHeight ? direction === "y" ? `${viewportHeight}px` : "100%" : autoHeight ? "max-content" : `${objectHeight}px`,
@@ -695,6 +758,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
               scrollSnapType: pageMode ? `${direction} mandatory` : undefined,
               cursor: controls?.drag ? "grab" : undefined,
               scrollbarWidth: thumbConfig ? "none" : undefined,
+              overflowAnchor: variableLayout ? "none" : undefined,
             }}
             ref={(node) => {
               observer?.disconnect();
@@ -774,7 +838,14 @@ export function MorphScroll<Item extends IdentifiedItem>({
           >
             <div
               className="ms-objects-wrapper"
-              style={viewportPages
+              style={variableLayout ? $.layoutVersion.map(() => ({
+                ...wrapperStyle,
+                display: undefined,
+                flexDirection: undefined,
+                gap: undefined,
+                width: direction === "x" ? `${variableLayout.total()}px` : contentWidth,
+                height: direction === "y" ? `${variableLayout.total()}px` : contentHeight,
+              })) : viewportPages
                 ? direction === "x"
                   ? $.metrics.map(({ viewportWidth: value }) => ({
                       ...wrapperStyle,
@@ -798,9 +869,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
                 ? $.visible.each((index) => {
                     const position = Number(index.get());
                     const child = items[position];
-                    return child ? draw(child, position, $.metrics, acts.measure) : null;
+                    return child ? draw(child, position, $.metrics, $.layoutVersion, acts.measure, acts.measureVariable) : null;
                   })
-              : items.map((child, index) => draw(child, index, $.metrics, acts.measure))}
+              : items.map((child, index) => draw(child, index, $.metrics, $.layoutVersion, acts.measure, acts.measureVariable))}
             </div>
           </div>
           {thumbConfig && (

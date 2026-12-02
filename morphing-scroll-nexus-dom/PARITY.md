@@ -10,13 +10,13 @@ version or publication status.
 | Area | Current state | Remaining work |
 | --- | --- | --- |
 | One-axis scroll and fixed objects | Working | `objects.lines`, `order`, `align`, empty handling |
-| Natural-size objects | Normal-flow lists work | Measured positions for virtualization and mixed sizes |
+| Natural-size objects | Normal-flow lists and static measured virtual windows work | Keyed measured lists and mixed layouts |
 | First-child sizing | Static one-axis sliders work | Virtual and reactive collections |
 | Wrapper | Basic box | `margin`, `minSize`, `align` |
 | Viewport and object pages | One-axis page model works | Hybrid pairs and variable-size object pages |
 | Direction and origin | `x` and `y` work | `hybrid`, `fromRight` |
 | Position policies | Initial pixel position works | `"end"`, `stickToEnd`, `loop` |
-| Render windows | Fixed-size `virtual` and `lazy` work | Measured layouts, `deferLoadOnScroll` |
+| Render windows | Fixed-size `virtual` and `lazy`; static measured one-axis windows in both modes | Keyed measured lists, further layout modes, `deferLoadOnScroll` |
 | Inputs | Wheel, mouse/pen drag, arrow keys work | Touch gesture ownership, momentum, nested pointer handoff, configurable keys and wheel modes |
 | Bars and arrows | Custom thumb, page markers, arrow content work | Bar window/reverse/hover settings, arrow space reservation, full slider bar drag |
 | Edges and visibility | One-axis CSS signals work | Edge content/orientation and hybrid behavior |

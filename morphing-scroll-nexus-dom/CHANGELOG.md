@@ -22,6 +22,9 @@
 - Add virtual rendering for static JSX and reactive store lists with keyed DOM retention.
 - Add lazy rendering for fixed-size static and keyed store collections; visited
   objects stay mounted and removed keys are released.
+- Measure static natural-size objects in a virtual window and reposition later
+  rows when a mounted object changes size. Lazy mode keeps the visible row
+  anchored when an earlier measured object grows.
 - Port `ResizeTracker` and `IntersectionTracker`.
 - Add a standalone browser playground for local integration checks.
 - Ship ESM and CommonJS builds with declarations and a required `nexus-dom` peer.
