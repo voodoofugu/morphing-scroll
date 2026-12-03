@@ -8,6 +8,8 @@
   and settled free scrolling.
 - Add one-axis `fromRight` layout and logical horizontal coordinates across
   scrolling, sliders, virtual windows, controls, and resize.
+- Support one-axis wrapper margins, minimum sizes, and safe alignment for short
+  content, including virtual objects and slider page targets.
 
 ## 0.1.0
 

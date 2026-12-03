@@ -12,7 +12,7 @@ version or publication status.
 | One-axis scroll and fixed objects | Working | `objects.lines`, `order`, `align`, empty handling |
 | Natural-size objects | Normal-flow lists and keyed measured windows work | Mixed layouts and sparse estimate refinement |
 | First-child sizing | Static one-axis sliders work | Virtual and reactive collections |
-| Wrapper | Basic box | `margin`, `minSize`, `align` |
+| Wrapper | One-axis `margin`, `minSize`, and `align` work with fixed, virtual, and page layouts | Hybrid and remaining layout combinations |
 | Viewport and object pages | One-axis page model works | Hybrid pairs and variable-size object pages |
 | Direction and origin | `x`, `y`, and one-axis `fromRight` work | `hybrid` and its `fromRight` interactions |
 | Position policies | Initial pixel/end position and one-axis `stickToEnd` work | `loop`; hybrid axis pairs |

@@ -171,6 +171,7 @@ marker has `aria-current="page"`:
 | Prop | Type | Meaning |
 | --- | --- | --- |
 | `size` | `number \| [x, y] \| "auto"` | Required viewport size. `"auto"` fills a parent with a defined size. |
+| `wrapper` | `{ margin?, minSize?, align? }` | Space around the object wrapper, minimum size, and alignment when content is shorter than the viewport. `margin` accepts one number, `[x, y]`, or `[top, right, bottom, left]`; `minSize` accepts pixels or `"full"` (viewport minus margin); `align` accepts `"start"`, `"center"`, or `"end"`. The latter two also accept `[x, y]` pairs. |
 | `objects.size` | `number \| [x, y]` | Object size. `"full"` fills the viewport; `"auto"` takes natural content size along the axis; `"firstChild"` measures the first static JSX child. Defaults to a full cross axis and auto scroll axis in scroll mode, or full viewport pages in slider modes. |
 | `objects.gap` | `number \| [x, y]` | Space between objects. Default `0`. |
 | `items` | `LiveValue<readonly { id: string \| number }[]>` | Reactive list, used with `renderItem`. |

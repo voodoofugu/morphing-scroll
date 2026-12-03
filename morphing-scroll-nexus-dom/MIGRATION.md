@@ -35,6 +35,9 @@ It is not a drop-in replacement for the React component.
    measured from the first object; the viewport's physical `scrollLeft`
    still measures from its left edge. For vertical lists it moves a narrow
    object column right and the custom bar left.
+   `wrapper` now accepts `margin`, `minSize`, and `align` for one-axis layouts.
+   Margins enter virtual object positions and slider page stops; `"full"`
+   minimum size subtracts those margins from the viewport.
 5. Review the [current limits](./README.md#current-limits) before moving a
    3.x use case that depends on controls, gestures, pages, or loops.
 
