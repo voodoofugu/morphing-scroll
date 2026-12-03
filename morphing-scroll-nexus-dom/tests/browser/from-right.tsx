@@ -57,7 +57,7 @@ createApp(
       </MorphScroll>
     </div>
     <div id="vertical">
-      <MorphScroll fromRight size={[300, 100]} objects={{ size: [80, 50] }}
+      <MorphScroll fromRight size={[300, 100]} objects={{ size: [80, 50], lines: 1 }}
         controls={{ bar: <span style={{ display: "block", width: "12px", height: "100%", background: "black" }} /> }}>
         <div>One</div><div>Two</div><div>Three</div>
       </MorphScroll>

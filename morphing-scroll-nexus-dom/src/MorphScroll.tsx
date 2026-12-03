@@ -48,6 +48,9 @@ type BaseProps = {
   objects?: {
     size?: number | [x: ObjectDimension, y: ObjectDimension];
     gap?: number | Vec2;
+    lines?: number;
+    order?: "row" | "column";
+    align?: Align;
   };
   render?: "virtual" | "lazy" | { mode: "virtual" | "lazy"; rootMargin?: number };
   trackVisibility?: boolean;
@@ -187,6 +190,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const objectWidth = typeof widthOption === "number" ? widthOption : 0;
   const objectHeight = typeof heightOption === "number" ? heightOption : 0;
   const [gapX, gapY] = pair(objects?.gap ?? 0);
+  const lines = objects?.lines;
+  const objectOrder = objects?.order ?? "row";
+  const objectAlign = objects?.align ?? "start";
   const [marginTop, marginRight, marginBottom, marginLeft] = typeof wrapper?.margin === "number"
     ? [wrapper.margin, wrapper.margin, wrapper.margin, wrapper.margin]
     : wrapper?.margin?.length === 2
@@ -251,6 +257,14 @@ export function MorphScroll<Item extends IdentifiedItem>({
       ![initialX, initialY].every((value) => value === "end" || typeof value === "number" && Number.isFinite(value))) {
     throw new Error('MorphScroll gap requires finite pixels; initialPosition accepts finite pixels or "end".');
   }
+  if (lines !== undefined && (!Number.isInteger(lines) || lines < 1) ||
+      (objectOrder !== "row" && objectOrder !== "column") ||
+      !["start", "center", "end"].includes(objectAlign)) {
+    throw new Error("MorphScroll objects.lines must be a positive integer; order and align must be valid values.");
+  }
+  if (flowLayout && (lines !== undefined && lines > 1 || objects?.order !== undefined || objects?.align !== undefined)) {
+    throw new Error("MorphScroll multi-line order and alignment currently require numeric objects.size on both axes.");
+  }
   if (![marginTop, marginRight, marginBottom, marginLeft].every(Number.isFinite) ||
       (Array.isArray(wrapper?.margin) && wrapper.margin.length !== 2 && wrapper.margin.length !== 4) ||
       (wrapper?.minSize !== undefined &&
@@ -314,22 +328,48 @@ export function MorphScroll<Item extends IdentifiedItem>({
       align: pageAlign,
     });
   };
-  const boxes = flowLayout ? [] : placeUniformObjects({
-    total: items.length,
-    direction,
-    order: direction === "x" ? "column" : "row",
-    align: "start",
-    perDirection: [1, 1],
-    size: [objectWidth, objectHeight],
-    gap: [gapY, gapX],
-  });
-  const last = boxes[boxes.length - 1];
+  const uniformLayout = (count: number, viewportWidth: number, viewportHeight: number) => {
+    const crossSize = direction === "x" ? objectHeight : objectWidth;
+    const crossGap = direction === "x" ? gapY : gapX;
+    const crossRoom = direction === "x"
+      ? viewportHeight - marginTop - marginBottom
+      : viewportWidth - marginLeft - marginRight;
+    const capacity = crossSize > 0
+      ? Math.max(1, Math.floor((crossRoom + crossGap) / (crossSize + crossGap))) : 1;
+    const across = Math.min(Math.max(1, count), capacity, lines ?? capacity);
+    const along = Math.max(1, Math.ceil(count / across));
+    const placed = placeUniformObjects({
+      total: count,
+      direction,
+      order: objectOrder,
+      align: objectAlign,
+      perDirection: [across, along],
+      size: [objectWidth, objectHeight],
+      gap: [gapY, gapX],
+    });
+    return {
+      boxes: placed,
+      across,
+      along,
+      width: count ? (direction === "x" ? along : across) * (objectWidth + gapX) - gapX : 0,
+      height: count ? (direction === "x" ? across : along) * (objectHeight + gapY) - gapY : 0,
+    };
+  };
+  let uniform = flowLayout
+    ? { boxes: [] as ReturnType<typeof placeUniformObjects>, across: 1, along: 1, width: 0, height: 0 }
+    : uniformLayout(liveItems?.get().length ?? items.length, width, height);
+  let boxes = uniform.boxes;
+  const reflowUniform = (count: number, viewportWidth: number, viewportHeight: number) => {
+    if (flowLayout) return;
+    uniform = uniformLayout(count, viewportWidth, viewportHeight);
+    boxes = uniform.boxes;
+  };
   const contentWidth = direction === "x"
-    ? flowLayout ? "max-content" : `${last?.right ?? 0}px`
-    : fullWidth ? "100%" : firstWidth ? "max-content" : `${objectWidth}px`;
+    ? flowLayout ? "max-content" : `${uniform.width}px`
+    : fullWidth ? "100%" : firstWidth ? "max-content" : `${uniform.width}px`;
   const contentHeight = direction === "y"
-    ? flowLayout ? "max-content" : `${last?.bottom ?? 0}px`
-    : fullHeight ? "100%" : firstHeight ? "max-content" : `${objectHeight}px`;
+    ? flowLayout ? "max-content" : `${uniform.height}px`
+    : fullHeight ? "100%" : firstHeight ? "max-content" : `${uniform.height}px`;
   const resolvedWidth = fullWidth && direction === "y" && marginLeft + marginRight
     ? `calc(100% - ${marginLeft + marginRight}px)` : contentWidth;
   const resolvedHeight = fullHeight && direction === "x" && marginTop + marginBottom
@@ -399,15 +439,27 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const visibleAt = (position: number, viewportSize: number): (string | number)[] => {
     if (!windowed && !liveItems) return [];
     const list = liveItems ? liveList() : undefined;
-    const [first, end] = variableLayout
-      ? variableLayout.range(position, viewportSize, rootMargin)
-      : [windowed ? Math.max(0, Math.floor((position - rootMargin) / step)) : 0, windowed
-      ? Math.min(list?.length ?? items.length, Math.ceil((position + viewportSize + rootMargin) / step))
-      : (list?.length ?? items.length)];
-    const visible = Array.from({ length: Math.max(0, end - first) }, (_, offset) => {
-      const index = first + offset;
-      return list ? list[index]!.id : index;
-    });
+    const count = list?.length ?? items.length;
+    let indices: number[];
+    if (windowed && !variableLayout && !flowLayout) {
+      const firstBand = Math.max(0, Math.floor((position - rootMargin) / step));
+      const lastBand = Math.min(uniform.along, Math.ceil((position + viewportSize + rootMargin) / step));
+      indices = [];
+      for (let band = firstBand; band < lastBand; band++) {
+        for (let slot = 0; slot < uniform.across; slot++) {
+          const index = (direction === "y" && objectOrder === "row") || (direction === "x" && objectOrder === "column")
+            ? band * uniform.across + slot : slot * uniform.along + band;
+          if (index < count) indices.push(index);
+        }
+      }
+      indices.sort((a, b) => a - b);
+    } else {
+      const [first, end] = variableLayout
+        ? variableLayout.range(position, viewportSize, rootMargin)
+        : [0, count];
+      indices = Array.from({ length: Math.max(0, end - first) }, (_, offset) => first + offset);
+    }
+    const visible = indices.map((index) => list ? list[index]!.id : index);
     if (renderMode !== "lazy") return visible;
     visible.forEach((id) => loaded.add(id));
     return list ? list.map((item) => item.id).filter((id) => loaded.has(id))
@@ -473,9 +525,15 @@ export function MorphScroll<Item extends IdentifiedItem>({
       return {
         report: reportPosition,
         reconcileItems() {
-          if (!variableLayout || !liveItems) return;
-          liveList();
+          if (!liveItems) return;
+          const list = liveList();
+          if (!flowLayout) {
+            const metrics = get("metrics");
+            reflowUniform(list.length, metrics.viewportWidth || width, metrics.viewportHeight || height);
+          }
+          if (!variableLayout && flowLayout) return;
           set({ layoutVersion: get("layoutVersion") + 1 });
+          if (viewport) set({ visible: visibleAt(windowPosition(axisPosition(viewport)), direction === "x" ? viewport.clientWidth : viewport.clientHeight) });
         },
         measureVariable(id: string | number, size: number) {
           if (liveItems) liveList();
@@ -517,7 +575,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
         resizeViewport(width: number, height: number) {
           const metrics = get("metrics");
           if (width === metrics.viewportWidth && height === metrics.viewportHeight) return;
+          if (!flowLayout) reflowUniform(liveItems?.get().length ?? items.length, width, height);
           set({ metrics: { ...metrics, viewportWidth: width, viewportHeight: height } });
+          if (!flowLayout) set({ layoutVersion: get("layoutVersion") + 1 });
+          if (!flowLayout && viewport) set({ visible: visibleAt(windowPosition(axisPosition(viewport)), direction === "x" ? width : height) });
           recalculate(metrics.firstWidth, metrics.firstHeight, width, height);
         },
       };
@@ -780,7 +841,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
             ? viewport.getBoundingClientRect().right - box.getBoundingClientRect().right + currentPosition
             : box.getBoundingClientRect().left - viewport.getBoundingClientRect().left + currentPosition
           : box.getBoundingClientRect().top - viewport.getBoundingClientRect().top + currentPosition
-        : marginBefore + index * step;
+        : marginBefore + (!flowLayout ? direction === "x" ? uniform.boxes[index]?.left ?? index * step : uniform.boxes[index]?.top ?? index * step : index * step);
       const length = variableLayout?.getSize(index) ?? (box ? direction === "x" ? box.offsetWidth : box.offsetHeight : direction === "x" ? objectWidth : objectHeight);
       const align = options?.align ?? "start";
       const targetPosition = pageModel && objectPages && options?.align === undefined ? start
@@ -939,7 +1000,6 @@ export function MorphScroll<Item extends IdentifiedItem>({
     measure: (width: number, height: number) => void,
     measureVariable: (id: string | number, size: number) => void,
   ) => {
-    const box = boxes[index];
     return (
       <div
         className="ms-object-box"
@@ -982,11 +1042,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
           transform: direction === "x" ? `translate(${(reverseX ? -1 : 1) * (variableLayout?.offset(index) ?? 0)}px, 0px)` : `translate(0px, ${variableLayout?.offset(index) ?? 0}px)`,
         })) : metrics.map(({ firstWidth: measuredWidth, firstHeight: measuredHeight, viewportWidth, viewportHeight }) => ({
           position: flowLayout ? "relative" : "absolute",
-          right: reverseX && !flowLayout ? "0" : undefined,
+          right: fromRight && !flowLayout ? "0" : undefined,
           width: firstWidth ? measuredWidth > 0 ? `${measuredWidth}px` : "max-content" : fullWidth ? direction === "x" ? `${viewportWidth}px` : "100%" : autoWidth ? "max-content" : `${objectWidth}px`,
           height: firstHeight ? measuredHeight > 0 ? `${measuredHeight}px` : "max-content" : fullHeight ? direction === "y" ? `${viewportHeight}px` : "100%" : autoHeight ? "max-content" : `${objectHeight}px`,
           flex: flowLayout ? "none" : undefined,
-          transform: box ? `translate(${reverseX ? -box.left : box.left}px, ${box.top}px)` : undefined,
+          transform: boxes[index] ? `translate(${fromRight ? -boxes[index].left : boxes[index].left}px, ${boxes[index].top}px)` : undefined,
           scrollSnapAlign: snapAlign,
         }))}
       >
@@ -1048,15 +1108,18 @@ export function MorphScroll<Item extends IdentifiedItem>({
               ? `translate(${(reverseX ? -1 : 1) * (variableLayout?.offset(value) ?? 0)}px, 0px)`
               : `translate(0px, ${variableLayout?.offset(value) ?? 0}px)`,
           };
-        }) : flowLayout ? flowStyle : index.map((value) => ({
+        }) : flowLayout ? flowStyle : layoutVersion.map(() => {
+          liveList();
+          const value = indexes.get(id) ?? 0;
+          const box = uniform.boxes[value];
+          return {
           position: "absolute",
-          right: reverseX ? "0" : undefined,
+          right: fromRight ? "0" : undefined,
           width: fullWidth ? "100%" : `${objectWidth}px`,
           height: fullHeight ? "100%" : `${objectHeight}px`,
-          transform: direction === "x"
-            ? `translate(${(reverseX ? -1 : 1) * value * step}px, 0px)`
-            : `translate(0px, ${value * step}px)`,
-        }))}
+          transform: box ? `translate(${fromRight ? -box.left : box.left}px, ${box.top}px)` : undefined,
+          };
+        })}
       >
         {renderItem(item, index)}
       </div>
@@ -1202,7 +1265,12 @@ export function MorphScroll<Item extends IdentifiedItem>({
           >
             <div
               className="ms-objects-wrapper"
-              style={variableLayout ? $.layoutVersion.map(() => ({
+              style={!flowLayout ? $.layoutVersion.map(() => ({
+                ...wrapperBaseStyle,
+                position: "relative",
+                width: direction === "y" && fullWidth ? resolvedWidth : `${uniform.width}px`,
+                height: direction === "x" && fullHeight ? resolvedHeight : `${uniform.height}px`,
+              })) : variableLayout ? $.layoutVersion.map(() => ({
                 ...wrapperBaseStyle,
                 position: "relative",
                 width: direction === "x" ? `${variableLayout?.total() ?? 0}px` : resolvedWidth,

@@ -9,7 +9,7 @@ version or publication status.
 
 | Area | Current state | Remaining work |
 | --- | --- | --- |
-| One-axis scroll and fixed objects | Working | `objects.lines`, `order`, `align`, empty handling |
+| One-axis scroll and fixed objects | Numeric cells fill the cross axis, with `objects.lines`, `order`, and last-line `align`; browser checked for both axes, resize, `fromRight`, virtual windows, and live lists | Empty handling and mixed-size grids |
 | Natural-size objects | Normal-flow lists and keyed measured windows work | Mixed layouts and sparse estimate refinement |
 | First-child sizing | Static one-axis sliders work | Virtual and reactive collections |
 | Wrapper | One-axis `margin`, `minSize`, and `align` work with fixed, virtual, and page layouts | Hybrid and remaining layout combinations |

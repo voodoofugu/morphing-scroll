@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Lay out numeric objects in responsive rows or columns, with `objects.lines`,
+  `order`, and last-line `align`; keep virtual and reactive grids positioned.
 - Open at `initialPosition="end"` after content becomes scrollable, and keep
   growing one-axis content at the end with `stickToEnd` until the reader leaves it.
 - Report one-axis page turns through `onNavigate`, including the control reason

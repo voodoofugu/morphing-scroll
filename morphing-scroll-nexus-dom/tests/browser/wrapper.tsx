@@ -25,7 +25,7 @@ createApp(
         wrapper={{ align: "center" }}><div>One</div></MorphScroll>
     </div>
     <div id="long">
-      <MorphScroll size={[200, 100]} objects={{ size: [100, 40] }}
+      <MorphScroll size={[200, 100]} objects={{ size: [100, 40], lines: 1 }}
         wrapper={{ align: "center" }}>
         <div>One</div><div>Two</div><div>Three</div><div>Four</div><div>Five</div>
       </MorphScroll>

@@ -174,6 +174,9 @@ marker has `aria-current="page"`:
 | `wrapper` | `{ margin?, minSize?, align? }` | Space around the object wrapper, minimum size, and alignment when content is shorter than the viewport. `margin` accepts one number, `[x, y]`, or `[top, right, bottom, left]`; `minSize` accepts pixels or `"full"` (viewport minus margin); `align` accepts `"start"`, `"center"`, or `"end"`. The latter two also accept `[x, y]` pairs. |
 | `objects.size` | `number \| [x, y]` | Object size. `"full"` fills the viewport; `"auto"` takes natural content size along the axis; `"firstChild"` measures the first static JSX child. Defaults to a full cross axis and auto scroll axis in scroll mode, or full viewport pages in slider modes. |
 | `objects.gap` | `number \| [x, y]` | Space between objects. Default `0`. |
+| `objects.lines` | `number` | Maximum number of cells across the scroll axis for numeric object sizes. Without it, as many cells fit as the viewport allows. Use `1` for a single row or column. |
+| `objects.order` | `"row" \| "column"` | Fill rows or columns first. Default `"row"`. Numeric object sizes are required. |
+| `objects.align` | `"start" \| "center" \| "end"` | Align the incomplete final row or column. Numeric object sizes are required. |
 | `items` | `LiveValue<readonly { id: string \| number }[]>` | Reactive list, used with `renderItem`. |
 | `renderItem` | `(item, index) => JSX` | Renders one live list item. |
 | `direction` | `"x" \| "y"` | Scroll axis. Default `"y"`. A vertical wheel moves an `x` scroll. |
