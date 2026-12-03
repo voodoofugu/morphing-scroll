@@ -31,6 +31,10 @@ It is not a drop-in replacement for the React component.
    sliders, `onNavigate` reports page turns with the same `reason`, `axis`,
    `from`, and `to` fields as the React version. Hybrid axis pairs and the
    remaining gesture paths still need parity work.
+   `fromRight` mirrors one-axis horizontal lists and keeps public x positions
+   measured from the first object; the viewport's physical `scrollLeft`
+   still measures from its left edge. For vertical lists it moves a narrow
+   object column right and the custom bar left.
 5. Review the [current limits](./README.md#current-limits) before moving a
    3.x use case that depends on controls, gestures, pages, or loops.
 

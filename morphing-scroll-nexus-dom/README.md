@@ -176,6 +176,7 @@ marker has `aria-current="page"`:
 | `items` | `LiveValue<readonly { id: string \| number }[]>` | Reactive list, used with `renderItem`. |
 | `renderItem` | `(item, index) => JSX` | Renders one live list item. |
 | `direction` | `"x" \| "y"` | Scroll axis. Default `"y"`. A vertical wheel moves an `x` scroll. |
+| `fromRight` | `boolean` | Put the first horizontal object at the right and read the list leftward. Logical x positions still start at `0`; the viewport's physical `scrollLeft` remains left-based. In vertical mode, align a narrow object column and its bar to the right and left edges respectively. |
 | `mode` | `"scroll" \| "slider" \| "sliderMenu"` | Default `"scroll"`. Slider modes use viewport pages unless `pages` selects objects. |
 | `pages` | `"viewport" \| "object" \| { basis: "viewport" \| "object"; align?: "start" \| "center" \| "end" }` | Page stops for slider modes. Object pages require static, first-child-measured objects. |
 | `controls.arrows` | `boolean \| { element: JSX; size?: number }` | Add previous and next page buttons in slider modes. One right-facing element is mirrored or rotated for the previous and vertical buttons. |

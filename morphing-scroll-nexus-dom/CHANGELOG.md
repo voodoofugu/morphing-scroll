@@ -6,6 +6,8 @@
   growing one-axis content at the end with `stickToEnd` until the reader leaves it.
 - Report one-axis page turns through `onNavigate`, including the control reason
   and settled free scrolling.
+- Add one-axis `fromRight` layout and logical horizontal coordinates across
+  scrolling, sliders, virtual windows, controls, and resize.
 
 ## 0.1.0
 

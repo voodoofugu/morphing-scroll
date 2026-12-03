@@ -14,7 +14,7 @@ version or publication status.
 | First-child sizing | Static one-axis sliders work | Virtual and reactive collections |
 | Wrapper | Basic box | `margin`, `minSize`, `align` |
 | Viewport and object pages | One-axis page model works | Hybrid pairs and variable-size object pages |
-| Direction and origin | `x` and `y` work | `hybrid`, `fromRight` |
+| Direction and origin | `x`, `y`, and one-axis `fromRight` work | `hybrid` and its `fromRight` interactions |
 | Position policies | Initial pixel/end position and one-axis `stickToEnd` work | `loop`; hybrid axis pairs |
 | Render windows | Fixed-size and keyed measured one-axis windows in `virtual` and `lazy` modes | Further layout modes and `deferLoadOnScroll` |
 | Inputs | Wheel, mouse/pen drag, arrow keys work | Touch gesture ownership, momentum, nested pointer handoff, configurable keys and wheel modes |
