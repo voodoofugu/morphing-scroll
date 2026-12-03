@@ -23,6 +23,8 @@ It is not a drop-in replacement for the React component.
    strips beside a one-axis slider and reduces its viewport accordingly.
    `controls.bar.reverse` moves a custom bar to the opposite side;
    `showOnHover` exposes `--ms-bar-visibility` and state classes for your CSS.
+   A slider bar can limit visible page markers with `maxItems`; its marker
+   window follows the active page and flags hidden pages at either end.
    Drag momentum and nested pointer gesture handoff are still pending.
    `trackVisibility` and `edge={{ size }}` expose visibility variables for
    application CSS without imposing a default edge appearance.

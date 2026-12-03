@@ -1,6 +1,7 @@
 import { component, onCleanup, store, type LiveValue, type Renderable, type VNode } from "nexus-dom";
 import placeUniformObjects from "../../src/helpers/placeUniformObjects";
 import { createObjectPageLayout, createViewportPageModel, type PageModel } from "../../src/helpers/createPageModel";
+import { shiftSliderWindow, sliderWindowLimit, sliderWindowPages } from "../../src/helpers/sliderWindow";
 import { VariableAxisLayout } from "./variableAxisLayout.js";
 
 type Vec2 = [x: number, y: number];
@@ -12,7 +13,7 @@ export type WrapperConfig = {
   minSize?: WrapperSize | [x: WrapperSize, y: WrapperSize];
   align?: Align | [x: Align, y: Align];
 };
-type BarOptions = { element: Renderable; edgeGap?: number; trackGap?: number; thumbMinSize?: number; reverse?: boolean; showOnHover?: boolean };
+type BarOptions = { element: Renderable; edgeGap?: number; trackGap?: number; thumbMinSize?: number; reverse?: boolean; showOnHover?: boolean; maxItems?: number };
 type BarConfig = Renderable | BarOptions;
 type ArrowConfig = boolean | { element?: Renderable; size?: number; reserveSpace?: boolean };
 type Metrics = { firstWidth: number; firstHeight: number; viewportWidth: number; viewportHeight: number };
@@ -237,8 +238,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
     ? isBarOptions(controls.bar)
       ? { element: controls.bar.element, edgeGap: controls.bar.edgeGap ?? 0,
           trackGap: controls.bar.trackGap ?? 0, thumbMinSize: controls.bar.thumbMinSize ?? 24,
-          reverse: controls.bar.reverse ?? false, showOnHover: controls.bar.showOnHover ?? false }
-      : { element: controls.bar, edgeGap: 0, trackGap: 0, thumbMinSize: 24, reverse: false, showOnHover: false }
+          reverse: controls.bar.reverse ?? false, showOnHover: controls.bar.showOnHover ?? false,
+          maxItems: controls.bar.maxItems }
+      : { element: controls.bar, edgeGap: 0, trackGap: 0, thumbMinSize: 24, reverse: false, showOnHover: false, maxItems: undefined }
     : undefined;
   const barOnLeft = fromRight !== Boolean(barConfig?.reverse);
   const markerConfig = pageMode ? barConfig : undefined;
@@ -295,6 +297,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
   if (markerConfig && (markerConfig.element as readonly Renderable[]).length !== items.length) {
     throw new Error("MorphScroll slider requires one marker per page.");
   }
+  const markerLimit = markerConfig ? sliderWindowLimit(markerConfig.maxItems, items.length) : 0;
+  const markerWindowed = markerLimit < items.length;
   const pageAlign = typeof pages === "object" ? pages.align ?? "start" : "start";
   let pageModel: PageModel | undefined;
   let pageFrame = 0;
@@ -491,9 +495,23 @@ export function MorphScroll<Item extends IdentifiedItem>({
       layoutVersion: 0,
       insets: [0, 0] as Vec2,
       activePage: 0,
+      markerWindowStart: 0,
+      markerPages: markerConfig ? sliderWindowPages(0, items.length, markerLimit, false) : [] as number[],
       visible: visibleAt(windowPosition(initialAxis === "end" ? 0 : initialAxis), direction === "x" ? width : height) as readonly (string | number)[],
     },
     acts: ({ get, set }) => {
+      const setActivePage = (active: number) => {
+        const previous = get("activePage");
+        if (active === previous) return;
+        if (markerConfig && markerWindowed) {
+          const start = shiftSliderWindow({
+            active, previous, start: get("markerWindowStart"), total: items.length,
+            limit: markerLimit, loop: false,
+          });
+          set({ activePage: active, markerWindowStart: start,
+            markerPages: sliderWindowPages(start, items.length, markerLimit, false) });
+        } else set({ activePage: active });
+      };
       const reportPosition = (position: { left: number; top: number; maxX: number; maxY: number; visible: readonly (string | number)[] }) => {
         set(position);
         if (thumbConfig) {
@@ -514,17 +532,19 @@ export function MorphScroll<Item extends IdentifiedItem>({
         }
         if (pageModel) {
           const active = pageModel.pageAt(direction === "x" ? position.left : position.top);
-          if (active !== get("activePage")) set({ activePage: active });
+          setActivePage(active);
         }
       };
       const recalculate = (measuredWidth: number, measuredHeight: number, viewportWidth: number, viewportHeight: number) => {
         const layout = calculatePages(measuredWidth, measuredHeight, viewportWidth, viewportHeight);
         if (!layout) return;
         const current = viewport ? axisPosition(viewport) : 0;
-        const active = navigatedPage ?? pageModel?.pageAt(current) ?? layout.model.pageAt(initialAxis === "end" ? 0 : initialAxis);
+        const active = navigatedPage ?? pageModel?.pageAt(current) ??
+          (initialAxis === "end" || stickToEnd ? Math.max(0, layout.model.count - 1) : layout.model.pageAt(initialAxis));
         pageModel = layout.model;
         navigatedPage = active;
-        set({ insets: layout.inset, activePage: active });
+        set({ insets: layout.inset });
+        setActivePage(active);
         if (typeof requestAnimationFrame === "function") {
           cancelAnimationFrame(pageFrame);
           pageFrame = requestAnimationFrame(() => {
@@ -1320,6 +1340,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
             }}
             onScroll={(event) => {
               const element = event.currentTarget as HTMLDivElement;
+              if (pageMode) acts.resizeViewport(element.clientWidth, element.clientHeight);
               if (reverseX && axisMax(element) !== knownMax) reconcileEnd(element);
               if (stickToEnd) followingEnd = axisPosition(element) >= knownMax - 1;
               if (pendingInitialEnd && axisPosition(element) > 0) pendingInitialEnd = false;
@@ -1482,7 +1503,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
           </div>
         )}
         {markerConfig && (
-          <div className="ms-slider" style={{
+          <div className={$.markerWindowStart.map((start) => `ms-slider${markerWindowed && start > 0 ? " ms-more-before" : ""}${markerWindowed && start + markerLimit < items.length ? " ms-more-after" : ""}`)}
+            ms-windowed={markerWindowed ? "" : undefined} style={{
             position: "absolute",
             "--ms-bar-visibility": markerConfig.showOnHover ? "0" : undefined,
             left: direction === "x" ? "0" : barOnLeft ? `${markerConfig.edgeGap}px` : undefined,
@@ -1493,10 +1515,14 @@ export function MorphScroll<Item extends IdentifiedItem>({
             display: "flex", flexDirection: direction === "y" ? "column" : reverseX ? "row-reverse" : "row",
             justifyContent: "center", gap: "8px", pointerEvents: "none",
           }} ref={(node) => { barElement = node as HTMLDivElement | null; }}>
-            {(markerConfig.element as readonly Renderable[]).map((marker, index) => (
+            {$.markerPages.each((page) => {
+              const index = page.get();
+              const marker = (markerConfig.element as readonly Renderable[])[index];
+              return (
               <button
                 type="button"
                 className="ms-slider-element"
+                ms-page={markerWindowed ? index : undefined}
                 style={{ pointerEvents: "auto" }}
                 aria-label={`Go to page ${index + 1}`}
                 aria-current={$.activePage.map((active) => active === index ? "page" : undefined)}
@@ -1504,7 +1530,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
               >
                 {marker}
               </button>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

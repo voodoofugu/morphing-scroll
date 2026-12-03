@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keep `controls.bar.maxItems` page markers in a moving window, retaining
+  shared marker DOM and reporting hidden pages at either end. End-position
+  sliders now initialize their active page consistently.
 - Place one-axis custom bars on the opposite side with `controls.bar.reverse`;
   report hover and scroll activity through `--ms-bar-visibility` and bar classes.
 - Reserve space for slider arrows with `controls.arrows.reserveSpace`, using
