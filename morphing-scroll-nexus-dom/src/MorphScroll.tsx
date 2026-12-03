@@ -55,7 +55,8 @@ type BaseProps = {
     order?: "row" | "column";
     align?: Align;
   };
-  render?: "virtual" | "lazy" | { mode: "virtual" | "lazy"; rootMargin?: number };
+  render?: "virtual" | "lazy" | { mode: "virtual" | "lazy"; rootMargin?: number; deferLoadOnScroll?: boolean };
+  fallback?: Renderable | { loading?: Renderable; empty?: Renderable };
   trackVisibility?: boolean;
   edge?: boolean | Renderable | EdgeOptions;
   initialPosition?: number | "end" | [number | "end", number | "end"];
@@ -138,6 +139,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
   onScrollingChange,
   onNavigate,
   onRenderedKeysChange,
+  fallback,
 }: MorphScrollProps<Item>) {
   if (size === undefined) {
     throw new Error("MorphScroll size is required.");
@@ -412,6 +414,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const variableWindow = Boolean(windowed && !pageMode && (direction === "x" ? autoWidth : autoHeight));
   let variableLayout = variableWindow ? new VariableAxisLayout(liveItems?.get().length ?? items.length, 50, direction === "x" ? gapX : gapY) : undefined;
   const rootMargin = windowed?.rootMargin ?? 0;
+  const deferLoadOnScroll = Boolean(windowed && "deferLoadOnScroll" in windowed && windowed.deferLoadOnScroll);
+  const loadingFallback = fallback && typeof fallback === "object" && !Array.isArray(fallback) &&
+    ("loading" in fallback || "empty" in fallback) ? fallback.loading : fallback as Renderable;
   const windowPosition = (position: number) => position - marginBefore;
   if (!Number.isFinite(rootMargin) || rootMargin < 0) {
     throw new Error("MorphScroll render.rootMargin must be a non-negative pixel value.");
@@ -429,6 +434,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
   let indexedList: readonly Item[] | undefined;
   let indexes = new Map<string | number, number>();
   const loaded = new Set<string | number>();
+  const loadedContent = new Set<string | number>();
+  let scrolling = false;
   const measuredSizes = new Map<string | number, number>();
   const liveList = () => {
     const list = liveItems!.get();
@@ -443,6 +450,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
       if (renderMode === "lazy") {
         for (const id of loaded) if (!next.has(id)) loaded.delete(id);
       }
+      for (const id of loadedContent) if (!next.has(id)) loadedContent.delete(id);
       if (variableLayout) {
         for (const id of measuredSizes.keys()) if (!next.has(id)) measuredSizes.delete(id);
         variableLayout = new VariableAxisLayout(list.length, 50, direction === "x" ? gapX : gapY);
@@ -481,10 +489,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
     }
     const visible = indices.map((index) => list ? list[index]!.id : index);
     if (renderMode !== "lazy") return visible;
-    visible.forEach((id) => loaded.add(id));
+    if (!deferLoadOnScroll || !scrolling) visible.forEach((id) => loaded.add(id));
     return list ? list.map((item) => item.id).filter((id) => loaded.has(id))
       : items.map((_, index) => index).filter((index) => loaded.has(index));
   };
+  let settleDeferred = () => {};
 
   const local = store({
     state: {
@@ -501,8 +510,14 @@ export function MorphScroll<Item extends IdentifiedItem>({
       markerWindowStart: 0,
       markerPages: markerConfig ? sliderWindowPages(0, items.length, markerLimit, false) : [] as number[],
       visible: visibleAt(windowPosition(initialAxis === "end" ? 0 : initialAxis), direction === "x" ? width : height) as readonly (string | number)[],
+      deferVersion: 0,
     },
     acts: ({ get, set }) => {
+      settleDeferred = () => {
+        if (!viewport) return;
+        updatePosition(viewport, get("visible"), reportPosition);
+        set({ deferVersion: get("deferVersion") + 1 });
+      };
       const setActivePage = (active: number) => {
         const previous = get("activePage");
         if (active === previous) return;
@@ -642,7 +657,6 @@ export function MorphScroll<Item extends IdentifiedItem>({
   let barElement: HTMLDivElement | null = null;
   let barHovered = false;
   let thumbHeld = false;
-  let scrolling = false;
   let navigatedPage: number | null = null;
   let pendingNavigateReason: string | null = null;
   let lastRenderedKeys: string[] | undefined;
@@ -711,7 +725,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
   };
 
   const reportScrolling = () => {
-    if (!onScrollingChange && !onNavigate && !barConfig?.showOnHover) return;
+    if (!onScrollingChange && !onNavigate && !barConfig?.showOnHover && !deferLoadOnScroll) return;
     showBar();
     if (!scrolling) {
       scrolling = true;
@@ -725,6 +739,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
         return;
       }
       scrolling = false;
+      if (deferLoadOnScroll) settleDeferred();
       onScrollingChange?.(false);
       scheduleBarHide();
       if (pageMode && pageModel && viewport) {
@@ -767,6 +782,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
       nextVisible.every((index, offset) => index === previousVisible[offset])
       ? previousVisible
       : nextVisible;
+    if (deferLoadOnScroll && renderMode === "virtual") {
+      const current = new Set(visible);
+      for (const id of loadedContent) if (!current.has(id)) loadedContent.delete(id);
+    }
     const position = {
       left: readX(element),
       top: element.scrollTop,
@@ -1161,7 +1180,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     ? objectPages ? pageAlign : "start"
     : objectPages ? pageAlign === "start" ? "end" : pageAlign === "end" ? "start" : "center" : "end";
   const draw = (
-    child: VNode,
+    child: Renderable,
     index: number,
     metrics: LiveValue<Metrics>,
     layoutVersion: LiveValue<number>,
@@ -1222,7 +1241,18 @@ export function MorphScroll<Item extends IdentifiedItem>({
       </div>
     );
   };
-  const liveRow = (id: string | number, layoutVersion: LiveValue<number>, measureVariable: (id: string | number, size: number) => void) => {
+  const deferredContent = (id: string | number, create: () => Renderable, version: LiveValue<number>) =>
+    version.branch(() => {
+      if (scrolling && !loadedContent.has(id)) {
+        if (!variableLayout) return loadingFallback;
+        const index = liveItems ? indexes.get(id) : Number(id);
+        const size = index === undefined ? 50 : variableLayout.getSize(index);
+        return <div style={direction === "x" ? { minWidth: `${size}px` } : { minHeight: `${size}px` }}>{loadingFallback}</div>;
+      }
+      loadedContent.add(id);
+      return create();
+    }, { key: () => scrolling && !loadedContent.has(id) ? "loading" : "loaded" });
+  const liveRow = (id: string | number, layoutVersion: LiveValue<number>, measureVariable: (id: string | number, size: number) => void, deferVersion: LiveValue<number>) => {
     if (!liveItems || !renderItem) return null;
     liveList();
     if (!indexes.has(id)) return null;
@@ -1289,7 +1319,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
           };
         })}
       >
-        {renderItem(item, index)}
+        {deferLoadOnScroll && windowed ? deferredContent(id, () => renderItem(item, index), deferVersion) : renderItem(item, index)}
       </div>
     );
   };
@@ -1422,8 +1452,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
               if (reverseX && axisMax(element) !== knownMax) reconcileEnd(element);
               if (stickToEnd) followingEnd = axisPosition(element) >= knownMax - 1;
               if (pendingInitialEnd && axisPosition(element) > 0) pendingInitialEnd = false;
-              updatePosition(element, state.visible, acts.report);
               reportScrolling();
+              updatePosition(element, state.visible, acts.report);
             }}
             onPointerDown={(event) => {
               const pointer = event as PointerEvent;
@@ -1505,12 +1535,12 @@ export function MorphScroll<Item extends IdentifiedItem>({
               })) : wrapperStyle}
             >
               {liveItems
-                ? $.visible.each((id) => liveRow(id.get(), $.layoutVersion, acts.measureVariable))
+                ? $.visible.each((id) => liveRow(id.get(), $.layoutVersion, acts.measureVariable, $.deferVersion))
                 : windowed
                 ? $.visible.each((index) => {
                     const position = Number(index.get());
                     const child = items[position];
-                    return child ? draw(child, position, $.metrics, $.layoutVersion, acts.measure, acts.measureVariable) : null;
+                    return child ? draw(deferLoadOnScroll ? deferredContent(position, () => child, $.deferVersion) : child, position, $.metrics, $.layoutVersion, acts.measure, acts.measureVariable) : null;
                   })
               : items.map((child, index) => draw(child, index, $.metrics, $.layoutVersion, acts.measure, acts.measureVariable))}
             </div>

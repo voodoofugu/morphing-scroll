@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Defer new virtual or lazy content until scroll idle with
+  `render.deferLoadOnScroll`; show `fallback.loading` in virtual windows and
+  reserve estimated space for measured objects.
 - Render a custom `edge` node inside top, bottom, left, and right slots,
   rotating it with the side and exposing `ms-disabled` alongside the visibility
   variable. Bare `edge` and `edge` without a size leave thickness to CSS.

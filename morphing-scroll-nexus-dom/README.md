@@ -78,6 +78,11 @@ keyed store items. Use
 reach the viewport. Static JSX and keyed live items may use `"auto"` along the
 scroll axis: their sizes are measured as they enter the window. Keyed sizes
 follow item ids through reorder and replacement.
+`render={{ mode: "virtual", deferLoadOnScroll: true }}` keeps already loaded
+content visible while scrolling and shows `fallback` for newly reached objects
+until movement stops. Pass a node or `{ loading: node }`. In lazy mode, new
+objects wait to mount until movement stops. Measured windows reserve the
+estimated object size while a loading fallback is shown.
 
 For page content with a natural height, omit `objects` and put one JSX object
 inside a parent with a defined size:
@@ -190,7 +195,8 @@ marker has `aria-current="page"`:
 | `controls.keys` | `boolean \| { mode?: "pan" \| "step" \| "focus"; step?: number }` | Arrow keys pan by 40 px in scroll mode and step pages in slider modes by default. `pan` accepts a custom pixel step; `focus` follows objects, including across fixed grids. Keys are enabled when `controls` is omitted, and disabled when an explicit `controls` set omits them. |
 | `initialPosition` | `number \| "end" \| [x, y]` | Initial pixel position or content end. `"end"` waits for scrollable content and applies once. Default `0`. |
 | `stickToEnd` | `boolean` | Open at the end and follow content growth. Pauses when the reader scrolls away; resumes on returning to the end. |
-| `render` | `"virtual" \| "lazy" \| { mode: "virtual" \| "lazy"; rootMargin?: number }` | Window fixed-size or measured natural-size objects. Lazy mode keeps previously mounted objects. |
+| `render` | `"virtual" \| "lazy" \| { mode: "virtual" \| "lazy"; rootMargin?: number; deferLoadOnScroll?: boolean }` | Window fixed-size or measured natural-size objects. Lazy mode keeps previously mounted objects; deferred mode waits for scroll idle before loading new content. |
+| `fallback` | `JSX \| { loading?: JSX; empty?: JSX }` | Loading node for new virtual objects while `deferLoadOnScroll` is active. The `empty` slot is reserved for future empty-object behavior. |
 | `trackVisibility` | `boolean` | Set `--ms-content-visibility` from `0` to `1` on each mounted object according to its visible fraction. |
 | `edge` | `boolean \| JSX \| { element?: JSX; size?: number }` | Add before and after `.ms-edge` slots with `--ms-edge-visibility` (`0` or `1`) and `ms-disabled` at a closed edge. A single custom node is rotated to each side inside `.ms-edge-inner`. `size` sets strip thickness; without it, application CSS decides. |
 | `className` | `string` | Class on the outer element. |
