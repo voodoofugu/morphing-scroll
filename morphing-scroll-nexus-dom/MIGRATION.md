@@ -31,6 +31,8 @@ It is not a drop-in replacement for the React component.
    Drag momentum and nested pointer gesture handoff are still pending.
    `trackVisibility` and `edge={{ size }}` expose visibility variables for
    application CSS without imposing a default edge appearance.
+   `edge` also accepts one JSX node, or `{ element, size }`; the node rotates
+   inside `.ms-edge-inner` and an unavailable side receives `ms-disabled`.
    A `ref` now exposes one-axis scroll and focus commands; use
    `onRenderedKeysChange` to observe the objects currently mounted by a
    virtual or lazy window.

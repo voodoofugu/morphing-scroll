@@ -16,6 +16,7 @@ export type WrapperConfig = {
 type BarOptions = { element: Renderable; edgeGap?: number; trackGap?: number; thumbMinSize?: number; reverse?: boolean; showOnHover?: boolean; maxItems?: number };
 type BarConfig = Renderable | BarOptions;
 type ArrowConfig = boolean | { element?: Renderable; size?: number; reserveSpace?: boolean };
+type EdgeOptions = { element?: Renderable; size?: number };
 type Metrics = { firstWidth: number; firstHeight: number; viewportWidth: number; viewportHeight: number };
 type BarMetrics = { position: number; max: number; viewport: number };
 type ControlName = "wheel" | "drag" | "keys" | "arrows";
@@ -56,7 +57,7 @@ type BaseProps = {
   };
   render?: "virtual" | "lazy" | { mode: "virtual" | "lazy"; rootMargin?: number };
   trackVisibility?: boolean;
-  edge?: { size: number };
+  edge?: boolean | Renderable | EdgeOptions;
   initialPosition?: number | "end" | [number | "end", number | "end"];
   stickToEnd?: boolean;
   onScrollPosition?: (
@@ -173,7 +174,12 @@ export function MorphScroll<Item extends IdentifiedItem>({
   if (render && render !== "virtual" && render !== "lazy" && render.mode !== "virtual" && render.mode !== "lazy") {
     throw new Error('MorphScroll render mode must be "virtual" or "lazy".');
   }
-  if (edge && (!Number.isFinite(edge.size) || edge.size <= 0)) {
+  const edgeOptions = edge && typeof edge === "object" && !Array.isArray(edge) &&
+    !("kind" in edge) && !("get" in edge)
+    ? edge as EdgeOptions : undefined;
+  const edgeElement: Renderable = edgeOptions ? edgeOptions.element : edge === true ? undefined : edge as Renderable;
+  const edgeSize = edgeOptions?.size;
+  if (edgeSize !== undefined && (!Number.isFinite(edgeSize) || edgeSize <= 0)) {
     throw new Error("MorphScroll edge.size must be a positive pixel value.");
   }
   if (liveItems && !renderItem) {
@@ -1311,6 +1317,26 @@ export function MorphScroll<Item extends IdentifiedItem>({
     width: reservedArrowSize && direction === "y" ? "100%" : arrowConfig?.size || reservedArrowSize ? `${arrowSize}px` : undefined,
     height: reservedArrowSize && direction === "x" ? "100%" : arrowConfig?.size || reservedArrowSize ? `${arrowSize}px` : undefined,
   };
+  const drawEdge = (side: "left" | "right" | "top" | "bottom", visibility: LiveValue<boolean>) => {
+    const horizontal = side === "left" || side === "right";
+    return <div className={visibility.map((visible) => `ms-edge ms-${side}${visible ? "" : " ms-disabled"}`)}
+      style={visibility.map((visible) => ({
+        position: "absolute", [side]: "0", pointerEvents: "none", containerType: "size",
+        top: horizontal ? "0" : side === "top" ? "0" : undefined,
+        left: horizontal ? side === "left" ? "0" : undefined : "0",
+        width: horizontal ? edgeSize === undefined ? undefined : `${edgeSize}px` : "100%",
+        height: horizontal ? "100%" : edgeSize === undefined ? undefined : `${edgeSize}px`,
+        "--ms-edge-visibility": visible ? "1" : "0",
+      }))}>
+      <div className="ms-edge-inner" style={horizontal ? {
+        position: "absolute", top: "0", left: "0", width: "100cqh", height: "100cqw",
+        transformOrigin: "0 0",
+        transform: side === "right" ? "rotate(90deg) translateY(-100%)" : "rotate(270deg) translateX(-100%)",
+      } : {
+        width: "100%", height: "100%", transform: side === "bottom" ? "rotate(180deg)" : undefined,
+      }}>{edgeElement}</div>
+    </div>;
+  };
 
   const View = component(
     ({ $, acts, state }) => (
@@ -1528,22 +1554,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
             </div>
           )}
         </div>
-        {edge && (
-          <>
-            <div className={`ms-edge ms-${direction === "x" ? reverseX ? "right" : "left" : "top"}`} style={$.edges.map(({ before }) => ({
-              position: "absolute", left: reverseX ? undefined : "0", right: reverseX ? "0" : undefined, top: "0",
-              width: direction === "x" ? `${edge.size}px` : "100%",
-              height: direction === "y" ? `${edge.size}px` : "100%",
-              pointerEvents: "none", "--ms-edge-visibility": before ? "1" : "0",
-            }))} />
-            <div className={`ms-edge ms-${direction === "x" ? reverseX ? "left" : "right" : "bottom"}`} style={$.edges.map(({ after }) => ({
-              position: "absolute", right: reverseX ? undefined : "0", left: reverseX ? "0" : undefined, bottom: "0",
-              width: direction === "x" ? `${edge.size}px` : "100%",
-              height: direction === "y" ? `${edge.size}px` : "100%",
-              pointerEvents: "none", "--ms-edge-visibility": after ? "1" : "0",
-            }))} />
-          </>
-        )}
+        {edge && <>
+          {drawEdge(direction === "x" ? reverseX ? "right" : "left" : "top", $.edges.map(({ before }) => before))}
+          {drawEdge(direction === "x" ? reverseX ? "left" : "right" : "bottom", $.edges.map(({ after }) => after))}
+        </>}
         {pageMode && controls?.arrows && (
           <div className="ms-arrows" style={{ position: "absolute", left: reservedArrowSize ? "0" : direction === "x" ? "8px" : undefined, right: reservedArrowSize ? "0" : "8px", top: reservedArrowSize ? "0" : direction === "y" ? "8px" : undefined, bottom: reservedArrowSize ? "0" : "8px", display: "flex", flexDirection: direction === "y" ? "column" : reverseX ? "row-reverse" : "row", justifyContent: "space-between", pointerEvents: "none" }}>
             <button type="button" className="ms-arrow" aria-label="Previous page" style={arrowButtonStyle} onClick={() => stepPage(-1, "arrows")}>

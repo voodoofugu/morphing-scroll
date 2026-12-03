@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Render a custom `edge` node inside top, bottom, left, and right slots,
+  rotating it with the side and exposing `ms-disabled` alongside the visibility
+  variable. Bare `edge` and `edge` without a size leave thickness to CSS.
 - Drag a `slider` bar across page markers, reporting each crossed page through
   `onNavigate`; support one marker element repeated for all pages.
 - Keep `controls.bar.maxItems` page markers in a moving window, retaining

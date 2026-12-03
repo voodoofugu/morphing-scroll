@@ -19,7 +19,7 @@ version or publication status.
 | Render windows | Fixed-size and keyed measured one-axis windows in `virtual` and `lazy` modes | Further layout modes and `deferLoadOnScroll` |
 | Inputs | Wheel, mouse/pen drag, and `controls.keys` pan/step/focus modes work on one axis | Touch gesture ownership, momentum, nested pointer handoff, wheel modes |
 | Bars and arrows | Custom thumb, page markers with `bar.maxItems`, one-axis `bar.reverse` and `bar.showOnHover`, pointer drag on `slider` bars, arrow content, and `arrows.reserveSpace` work | Remaining bar settings and touch gesture coverage |
-| Edges and visibility | One-axis CSS signals work | Edge content/orientation and hybrid behavior |
+| Edges and visibility | One-axis edge content, orientation, thickness, disabled class, and CSS visibility signals work | Hybrid behavior and remaining visibility combinations |
 | Events | Position, scrolling activity, rendered-key, and one-axis page navigation callbacks work | Overscroll; navigation for all command and gesture paths |
 | Commands | Public `ref` handle supports `scrollTo`, `scrollToObject`, `step`, `pan`, and one-axis `moveFocus`; fixed grid focus follows geometry, including virtual objects and `fromRight` | Hybrid target pairs, mixed-size focus, command navigation events |
 | Drag integrations | Content and thumb drag work | `autoScrollOnDrag`, custom drag handoff |

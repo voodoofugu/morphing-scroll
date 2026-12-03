@@ -192,7 +192,7 @@ marker has `aria-current="page"`:
 | `stickToEnd` | `boolean` | Open at the end and follow content growth. Pauses when the reader scrolls away; resumes on returning to the end. |
 | `render` | `"virtual" \| "lazy" \| { mode: "virtual" \| "lazy"; rootMargin?: number }` | Window fixed-size or measured natural-size objects. Lazy mode keeps previously mounted objects. |
 | `trackVisibility` | `boolean` | Set `--ms-content-visibility` from `0` to `1` on each mounted object according to its visible fraction. |
-| `edge.size` | `number` | Add before and after `.ms-edge` overlays with `--ms-edge-visibility` set to `0` or `1`. Style their appearance in the application. |
+| `edge` | `boolean \| JSX \| { element?: JSX; size?: number }` | Add before and after `.ms-edge` slots with `--ms-edge-visibility` (`0` or `1`) and `ms-disabled` at a closed edge. A single custom node is rotated to each side inside `.ms-edge-inner`. `size` sets strip thickness; without it, application CSS decides. |
 | `className` | `string` | Class on the outer element. |
 | `onScrollPosition` | `(left, top, max, overscroll) => void` | Reports pixels. `overscroll` is `{ x: 0, y: 0 }` in this version. |
 | `onScrollingChange` | `(moving: boolean) => void` | Reports the start of scrolling and an idle state after 120 ms without a scroll event. |
