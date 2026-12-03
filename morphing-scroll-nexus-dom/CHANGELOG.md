@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keep the native scrollbar for `controls.bar: true` and accept a JSX node
+  directly as `controls.arrows`.
+- Let nested native overflow consume the wheel until its edge, and disable
+  native wheel scrolling when `controls.wheel` is off while keeping commands.
 - Expose list roles and ARIA positions for virtual and lazy scroll objects,
   updating their count after empty clearing or live list changes.
 - Clear empty static and live objects from one-axis scroll layouts, including

@@ -3,6 +3,7 @@ import placeUniformObjects from "../../src/helpers/placeUniformObjects";
 import { createObjectPageLayout, createViewportPageModel, type PageModel } from "../../src/helpers/createPageModel";
 import { shiftSliderWindow, sliderWindowLimit, sliderWindowPages } from "../../src/helpers/sliderWindow";
 import { VariableAxisLayout } from "./variableAxisLayout.js";
+import { nativeWheelHasPriority } from "../../src/helpers/gestureRelay";
 
 type Vec2 = [x: number, y: number];
 type ObjectDimension = number | "full" | "auto" | "firstChild";
@@ -15,13 +16,14 @@ export type WrapperConfig = {
 };
 type BarOptions = { element: Renderable; edgeGap?: number; trackGap?: number; thumbMinSize?: number; reverse?: boolean; showOnHover?: boolean; maxItems?: number };
 type BarConfig = Renderable | BarOptions;
-type ArrowConfig = boolean | { element?: Renderable; size?: number; reserveSpace?: boolean };
+type ArrowOptions = { element?: Renderable; size?: number; reserveSpace?: boolean };
+type ArrowConfig = Renderable | ArrowOptions;
 type EdgeOptions = { element?: Renderable; size?: number };
 type Metrics = { firstWidth: number; firstHeight: number; viewportWidth: number; viewportHeight: number };
 type BarMetrics = { position: number; max: number; viewport: number };
 type ControlName = "wheel" | "drag" | "keys" | "arrows";
 type KeysConfig = { mode?: "pan" | "step" | "focus"; step?: number };
-type ControlsOptions = { arrows?: ArrowConfig; bar?: BarConfig; drag?: boolean; wheel?: boolean; keys?: boolean | KeysConfig };
+type ControlsOptions = { arrows?: ArrowConfig; bar?: BarConfig; drag?: boolean; wheel?: boolean | { changeDirection?: boolean; changeDirectionBtn?: string | string[] }; keys?: boolean | KeysConfig };
 
 type IdentifiedItem = { id: string | number };
 type ScrollTarget = null | number | "end" | [null | number | "end", null | number | "end"];
@@ -155,7 +157,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     ? { wheel: controlInput.includes("wheel"), drag: controlInput.includes("drag"),
         keys: controlInput.includes("keys"), arrows: controlInput.includes("arrows") }
     : controlInput ?? {};
-  const wheelEnabled = controls.wheel ?? mode === "scroll";
+  const wheelEnabled = controls.wheel === undefined ? mode === "scroll" : Boolean(controls.wheel);
   const keysEnabled = controlInput === undefined || Boolean(controls.keys);
   const keysConfig = typeof controls.keys === "object" ? controls.keys : undefined;
   const keysMode = keysConfig?.mode ?? (mode === "scroll" ? "pan" : "step");
@@ -247,7 +249,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
   if (pageMode && liveItems) {
     throw new Error("MorphScroll slider modes currently require static JSX children.");
   }
-  const barConfig = controls?.bar
+  const barConfig = controls?.bar && controls.bar !== true
     ? isBarOptions(controls.bar)
       ? { element: controls.bar.element, edgeGap: controls.bar.edgeGap ?? 0,
           trackGap: controls.bar.trackGap ?? 0, thumbMinSize: controls.bar.thumbMinSize ?? 24,
@@ -255,6 +257,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
           maxItems: controls.bar.maxItems }
       : { element: controls.bar, edgeGap: 0, trackGap: 0, thumbMinSize: 24, reverse: false, showOnHover: false, maxItems: undefined }
     : undefined;
+  const nativeBar = controls?.bar === true;
   const barOnLeft = fromRight !== Boolean(barConfig?.reverse);
   const markerConfig = pageMode ? barConfig : undefined;
   const thumbConfig = !pageMode ? barConfig : undefined;
@@ -266,9 +269,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
       typeof barConfig.reverse !== "boolean" || typeof barConfig.showOnHover !== "boolean")) {
     throw new Error("MorphScroll controls.bar requires a finite edgeGap, non-negative trackGap, and positive thumbMinSize.");
   }
-  const arrowConfig = controls?.arrows && typeof controls.arrows === "object" && !Array.isArray(controls.arrows) && !("kind" in controls.arrows)
-    ? controls.arrows
+  const arrowConfig = controls?.arrows && typeof controls.arrows === "object" && !Array.isArray(controls.arrows) && !("kind" in controls.arrows) && !("get" in controls.arrows)
+    ? controls.arrows as ArrowOptions
     : undefined;
+  const arrowElement: Renderable = arrowConfig ? arrowConfig.element : controls?.arrows === true ? undefined : controls?.arrows as Renderable;
   if (arrowConfig?.size !== undefined && (!Number.isFinite(arrowConfig.size) || arrowConfig.size <= 0)) {
     throw new Error("MorphScroll controls.arrows.size must be a positive pixel value.");
   }
@@ -1495,8 +1499,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
             style={{
               width: "100%",
               height: "100%",
-              overflowX: direction === "x" ? "auto" : "hidden",
-              overflowY: direction === "y" ? "auto" : "hidden",
+              overflowX: direction === "x" && (wheelEnabled || nativeBar) ? "auto" : "hidden",
+              overflowY: direction === "y" && (wheelEnabled || nativeBar) ? "auto" : "hidden",
               direction: "ltr",
               display: wrapper?.align ? "flex" : undefined,
               flexDirection: wrapper?.align ? direction === "x" ? "row" : "column" : undefined,
@@ -1606,6 +1610,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
               if (pageMode && direction === "y" && wheel.deltaY !== 0) pendingNavigateReason = "wheel";
               if (direction !== "x" || !wheelEnabled) return;
               if (wheel.deltaX !== 0 || wheel.deltaY === 0 || !viewport) return;
+              if (nativeWheelHasPriority(wheel, viewport)) return;
               const max = xMax(viewport);
               const next = Math.max(0, Math.min(max, readX(viewport) + wheel.deltaY));
               if (next === readX(viewport)) return;
@@ -1702,10 +1707,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
         {pageMode && controls?.arrows && (
           <div className="ms-arrows" style={{ position: "absolute", left: reservedArrowSize ? "0" : direction === "x" ? "8px" : undefined, right: reservedArrowSize ? "0" : "8px", top: reservedArrowSize ? "0" : direction === "y" ? "8px" : undefined, bottom: reservedArrowSize ? "0" : "8px", display: "flex", flexDirection: direction === "y" ? "column" : reverseX ? "row-reverse" : "row", justifyContent: "space-between", pointerEvents: "none" }}>
             <button type="button" className="ms-arrow" aria-label="Previous page" style={arrowButtonStyle} onClick={() => stepPage(-1, "arrows")}>
-              {arrowConfig?.element ? <span className="ms-arrow-icon" style={{ display: "flex", transform: direction === "x" ? reverseX ? undefined : "scaleX(-1)" : "rotate(-90deg)" }}>{arrowConfig.element}</span> : direction === "x" ? reverseX ? "›" : "‹" : "↑"}
+              {arrowElement ? <span className="ms-arrow-icon" style={{ display: "flex", transform: direction === "x" ? reverseX ? undefined : "scaleX(-1)" : "rotate(-90deg)" }}>{arrowElement}</span> : direction === "x" ? reverseX ? "›" : "‹" : "↑"}
             </button>
             <button type="button" className="ms-arrow" aria-label="Next page" style={arrowButtonStyle} onClick={() => stepPage(1, "arrows")}>
-              {arrowConfig?.element ? <span className="ms-arrow-icon" style={{ display: "flex", transform: direction === "y" ? "rotate(90deg)" : reverseX ? "scaleX(-1)" : undefined }}>{arrowConfig.element}</span> : direction === "x" ? reverseX ? "‹" : "›" : "↓"}
+              {arrowElement ? <span className="ms-arrow-icon" style={{ display: "flex", transform: direction === "y" ? "rotate(90deg)" : reverseX ? "scaleX(-1)" : undefined }}>{arrowElement}</span> : direction === "x" ? reverseX ? "‹" : "›" : "↓"}
             </button>
           </div>
         )}

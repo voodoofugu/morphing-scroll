@@ -25,6 +25,8 @@ It is not a drop-in replacement for the React component.
    `showOnHover` exposes `--ms-bar-visibility` and state classes for your CSS.
    A slider bar can limit visible page markers with `maxItems`; its marker
    window follows the active page and flags hidden pages at either end.
+   `controls.bar: true` leaves the native scrollbar visible, and one JSX
+   node can be passed directly as `controls.arrows`.
    In `mode="slider"`, dragging the bar chooses pages and reports each crossed
    page through `onNavigate`. One JSX marker is now repeated for every page;
    an array still supplies distinct markers.
@@ -51,6 +53,9 @@ It is not a drop-in replacement for the React component.
    `controls.keys` accepts `pan`, `step`, and `focus` modes. In ordinary scroll
    mode, arrow keys pan 40 px by default; an explicit `controls` set must name
    `keys` to enable them.
+   A nested native overflow now takes the wheel before a horizontal rail;
+   `controls.wheel: false` disables the rail's native wheel scrolling while
+   commands can still move it. Hybrid wheel direction options remain pending.
    Numeric `objects.size` now fills as many cross-axis cells as fit, as in the
    React version. Set `objects.lines: 1` for a single row or column; use
    `objects.order` and `objects.align` for placement of a fixed-size grid.
