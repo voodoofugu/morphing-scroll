@@ -61,7 +61,8 @@ It is not a drop-in replacement for the React component.
    Touch content drag uses the shared pointer handler when `controls.drag` is
    enabled; scroll mode also accepts touch when `controls.wheel` is enabled.
    Scroll mode has momentum and visual overscroll, while slider content drag
-   settles on its page model. Custom bar touch and nested pointer handoff still
+   settles on its page model. Basic touch dragging of a custom thumb or slider
+   marker bar works; advanced bar gestures and nested pointer handoff still
    need work.
    Numeric `objects.size` now fills as many cross-axis cells as fit, as in the
    React version. Set `objects.lines: 1` for a single row or column; use

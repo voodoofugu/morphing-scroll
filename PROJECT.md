@@ -20,8 +20,9 @@ helper. The first adapter now invokes `handleMouseOrTouch` for touch content dra
 scroll and slider modes. Its tasks, RAF scheduler, mutable refs, and cleanup
 belong to the Nexus store; measured scroll bounds determine `touch-action` in
 the same render state update as position and edges. The handler supplies
-momentum and edge return in scroll mode and page settling in an object slider
-without copying its mechanics. Custom bar touch, remaining slider cases,
+momentum and edge return in scroll mode and page settling in object and
+viewport sliders without copying its mechanics. Basic touch drag on slider
+markers and a right-origin thumb is browser checked. Advanced bar gestures,
 nested pointer handoff, and full gesture ownership are still open.
 
 The new renderer is being developed as the separate

@@ -87,3 +87,58 @@ test("touch content drag settles on an object page without clicking its button",
   await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBe(210);
   await expect(page.locator("#clicks")).toHaveText("0");
 });
+
+test("touch content drag turns a viewport slider menu page", async ({ page }) => {
+  await page.goto("./slider-window.html");
+  const viewport = page.locator("#five .ms-viewport");
+  const box = await viewport.boundingBox();
+  expect(box).not.toBeNull();
+  const session = await page.context().newCDPSession(page);
+  const at = (x: number) => [{ x: box!.x + x, y: box!.y + 50 }];
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(150) });
+  for (let step = 1; step <= 8; step++) {
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(150 - step * 12) });
+  }
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBe(200);
+});
+
+test("touch can drag a slider marker bar", async ({ page }) => {
+  await page.goto("./slider-window.html");
+  const root = page.locator("#drag-y");
+  const markers = root.locator(".ms-slider-element");
+  const first = await markers.first().boundingBox();
+  const third = await markers.nth(2).boundingBox();
+  expect(first).not.toBeNull();
+  expect(third).not.toBeNull();
+  const session = await page.context().newCDPSession(page);
+  const x = first!.x + first!.width / 2;
+  const at = (y: number) => [{ x, y }];
+  const from = first!.y + first!.height / 2;
+  const to = third!.y + third!.height / 2;
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(from) });
+  for (let step = 1; step <= 8; step++) {
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(from + (to - from) * step / 8) });
+  }
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(() => root.locator(".ms-viewport").evaluate((element) => element.scrollTop)).toBe(200);
+});
+
+test("touch can drag a right-origin scroll thumb", async ({ page }) => {
+  await page.goto("./from-right.html");
+  const root = page.locator("#fixed");
+  const thumb = await root.locator(".ms-thumb").boundingBox();
+  const track = await root.locator(".ms-bar").boundingBox();
+  expect(thumb).not.toBeNull();
+  expect(track).not.toBeNull();
+  const session = await page.context().newCDPSession(page);
+  const from = thumb!.x + thumb!.width / 2;
+  const to = track!.x + 5;
+  const at = (x: number) => [{ x, y: thumb!.y + thumb!.height / 2 }];
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(from) });
+  for (let step = 1; step <= 8; step++) {
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(from + (to - from) * step / 8) });
+  }
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(() => root.locator(".ms-viewport").evaluate((element) => element.scrollLeft)).toBe(0);
+});

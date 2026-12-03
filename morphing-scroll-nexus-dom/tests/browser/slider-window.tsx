@@ -8,7 +8,7 @@ const navigation: string[] = [];
 Object.assign(window, { sliderWindowHandle: handle, sliderDragNavigation: navigation });
 createApp(<div>
   <div id="five"><MorphScroll ref={handle} direction="x" mode="sliderMenu" size={[200, 100]}
-    controls={{ bar: { element: markers, maxItems: 5 } }}>{pages}</MorphScroll></div>
+    controls={{ drag: true, bar: { element: markers, maxItems: 5 } }}>{pages}</MorphScroll></div>
   <div id="two"><MorphScroll direction="x" mode="sliderMenu" size={[200, 100]}
     controls={{ bar: { element: markers, maxItems: 1.5 } }}>{pages}</MorphScroll></div>
   <div id="right"><MorphScroll direction="x" fromRight mode="sliderMenu" size={[200, 100]} initialPosition="end"
