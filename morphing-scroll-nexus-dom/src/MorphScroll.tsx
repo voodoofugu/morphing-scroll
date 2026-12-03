@@ -4,6 +4,7 @@ import { createObjectPageLayout, createViewportPageModel, type PageModel } from 
 import { shiftSliderWindow, sliderWindowLimit, sliderWindowPages } from "../../src/helpers/sliderWindow";
 import { VariableAxisLayout } from "./variableAxisLayout.js";
 import { nativeWheelHasPriority } from "../../src/helpers/gestureRelay";
+import createPointerRuntime, { type PointerRuntime } from "../../src/helpers/createPointerRuntime";
 
 type Vec2 = [x: number, y: number];
 type ObjectDimension = number | "full" | "auto" | "firstChild";
@@ -582,6 +583,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     refs: {
       heldWheelKeys: new Set<string>(),
       lastWheelHandledAt: -Infinity,
+      pointerRuntime: null as PointerRuntime | null,
     },
     acts: ({ get, set }) => {
       clearEmptyObject = (id) => {
@@ -734,6 +736,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
         },
       };
     },
+    mount({ refs, onCleanup }) {
+      onCleanup(() => refs.pointerRuntime.current?.destroy());
+    },
   });
   let observer: ResizeObserver | undefined;
   let wrapperObserver: ResizeObserver | undefined;
@@ -743,7 +748,6 @@ export function MorphScroll<Item extends IdentifiedItem>({
   let clearClickGuard: ReturnType<typeof setTimeout> | undefined;
   let suppressClick = false;
   let drag: { pointerId: number; x: number; y: number; left: number; top: number; moved: boolean } | undefined;
-  let dragController: AbortController | undefined;
   let thumbController: AbortController | undefined;
   let sliderController: AbortController | undefined;
   let visibilityFrame = 0;
@@ -965,7 +969,6 @@ export function MorphScroll<Item extends IdentifiedItem>({
     firstObserver?.disconnect();
     unsubscribeItems?.();
     removeClickGuard?.();
-    dragController?.abort();
     thumbController?.abort();
     sliderController?.abort();
     for (const watched of variableObservers.values()) watched.disconnect();
@@ -1190,12 +1193,13 @@ export function MorphScroll<Item extends IdentifiedItem>({
       focusFrame = requestAnimationFrame(focus);
     },
   };
-  const endDrag = (event: PointerEvent) => {
+  const endDrag = (event: PointerEvent, runtime: PointerRuntime) => {
     if (!viewport || !drag || event.pointerId !== drag.pointerId) return;
     const finished = drag;
     drag = undefined;
-    dragController?.abort();
-    dragController = undefined;
+    runtime.controller?.abort();
+    runtime.controller = undefined;
+    runtime.scrollWriter.flush();
     viewport.style.userSelect = "";
     viewport.style.cursor = controls?.drag ? "grab" : "";
     if (!finished.moved) return;
@@ -1218,7 +1222,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     else viewport.scrollTo({ top: destination, behavior: "smooth" });
     reportScrolling();
   };
-  const moveDrag = (pointer: PointerEvent) => {
+  const moveDrag = (pointer: PointerEvent, runtime: PointerRuntime) => {
     if (!viewport || !drag || pointer.pointerId !== drag.pointerId) return;
     const dx = pointer.clientX - drag.x;
     const dy = pointer.clientY - drag.y;
@@ -1230,8 +1234,15 @@ export function MorphScroll<Item extends IdentifiedItem>({
       viewport.style.cursor = "grabbing";
     }
     pointer.preventDefault();
-    if (direction !== "y") writeX(viewport, drag.left + (reverseX ? dx : -dx));
-    if (direction !== "x") viewport.scrollTop = drag.top - dy;
+    if (direction !== "y") {
+      const max = xMax(viewport);
+      const logicalX = Math.max(0, Math.min(max, drag.left + (reverseX ? dx : -dx)));
+      runtime.scrollWriter.schedule(viewport, "x", reverseX ? max - logicalX : logicalX);
+    }
+    if (direction !== "x") {
+      const max = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+      runtime.scrollWriter.schedule(viewport, "y", Math.max(0, Math.min(max, drag.top - dy)));
+    }
   };
   const thumbGeometry = ({ position, max, viewport: extent }: BarMetrics) => {
     const track = Math.max(0, extent - 2 * (thumbConfig?.trackGap ?? 0));
@@ -1694,10 +1705,13 @@ export function MorphScroll<Item extends IdentifiedItem>({
                 : direction === "y" ? viewport.scrollHeight <= viewport.clientHeight
                 : viewport.scrollWidth <= viewport.clientWidth && viewport.scrollHeight <= viewport.clientHeight) return;
               drag = { pointerId: pointer.pointerId, x: pointer.clientX, y: pointer.clientY, left: readX(viewport), top: viewport.scrollTop, moved: false };
-              dragController = new AbortController();
-              document.addEventListener("pointermove", moveDrag, { signal: dragController.signal });
-              document.addEventListener("pointerup", endDrag, { signal: dragController.signal });
-              document.addEventListener("pointercancel", endDrag, { signal: dragController.signal });
+              const runtime = refs.pointerRuntime.current ??= createPointerRuntime();
+              runtime.controller?.abort();
+              const controller = new AbortController();
+              runtime.controller = controller;
+              document.addEventListener("pointermove", (move) => moveDrag(move, runtime), { signal: controller.signal });
+              document.addEventListener("pointerup", (up) => endDrag(up, runtime), { signal: controller.signal });
+              document.addEventListener("pointercancel", (cancel) => endDrag(cancel, runtime), { signal: controller.signal });
             }}
             onDragStart={(event) => {
               if (drag) event.preventDefault();

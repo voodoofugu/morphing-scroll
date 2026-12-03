@@ -12,6 +12,13 @@ fit. The `resume-page-nexus-dom` experiment is a reference for Nexus store and
 lifecycle patterns, not a prerequisite host migration. Any proposed general
 framework API needs evidence from repeated integration needs later.
 
+Content drag now uses the existing `createPointerRuntime` through a lazy
+`store.refs` cell. The store mount owns its cleanup; the shared scroll writer
+coalesces pointer moves into one DOM write per frame and flushes on release.
+This establishes the ownership boundary for adapting the original touch,
+inertia, and gesture handoff helper. Those behaviors are still pending; the
+React helper needs a Nexus-facing adapter for its callbacks and task state.
+
 The new renderer is being developed as the separate
 `morphing-scroll-nexus-dom` package in the directory of the same name.
 Keeping it in this repository lets both packages share scroll mechanics
