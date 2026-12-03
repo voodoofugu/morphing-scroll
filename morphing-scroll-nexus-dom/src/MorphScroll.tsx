@@ -18,7 +18,8 @@ type ArrowConfig = boolean | { element: Renderable; size?: number };
 type Metrics = { firstWidth: number; firstHeight: number; viewportWidth: number; viewportHeight: number };
 type BarMetrics = { position: number; max: number; viewport: number };
 type ControlName = "wheel" | "drag" | "keys" | "arrows";
-type ControlsOptions = { arrows?: ArrowConfig; bar?: BarConfig; drag?: boolean; wheel?: boolean; keys?: boolean | { mode: "focus" } };
+type KeysConfig = { mode?: "pan" | "step" | "focus"; step?: number };
+type ControlsOptions = { arrows?: ArrowConfig; bar?: BarConfig; drag?: boolean; wheel?: boolean; keys?: boolean | KeysConfig };
 
 type IdentifiedItem = { id: string | number };
 type ScrollTarget = null | number | "end" | [null | number | "end", null | number | "end"];
@@ -150,6 +151,13 @@ export function MorphScroll<Item extends IdentifiedItem>({
         keys: controlInput.includes("keys"), arrows: controlInput.includes("arrows") }
     : controlInput ?? {};
   const wheelEnabled = controls.wheel ?? mode === "scroll";
+  const keysEnabled = controlInput === undefined || Boolean(controls.keys);
+  const keysConfig = typeof controls.keys === "object" ? controls.keys : undefined;
+  const keysMode = keysConfig?.mode ?? (mode === "scroll" ? "pan" : "step");
+  const keyStep = keysConfig?.step ?? 40;
+  if (!(["pan", "step", "focus"] as const).includes(keysMode) || !Number.isFinite(keyStep) || keyStep <= 0) {
+    throw new Error("MorphScroll controls.keys requires a valid mode and positive step.");
+  }
   const pageMode = mode !== "scroll";
   const objectPages = pageMode && (pages === "object" || typeof pages === "object" && pages.basis === "object");
   const viewportPages = pageMode && !objectPages;
@@ -1282,14 +1290,24 @@ export function MorphScroll<Item extends IdentifiedItem>({
               if (drag) event.preventDefault();
             }}
             onKeyDown={(event) => {
-              if (!pageMode || controls.keys === false || event.target !== event.currentTarget) return;
+              if (!keysEnabled || !viewport) return;
               const key = (event as KeyboardEvent).key;
-              const delta = direction === "x"
-                ? key === "ArrowRight" ? reverseX ? -1 : 1 : key === "ArrowLeft" ? reverseX ? 1 : -1 : 0
-                : key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : 0;
-              if (!delta) return;
+              const side = key === "ArrowRight" ? "right" : key === "ArrowLeft" ? "left"
+                : key === "ArrowDown" ? "bottom" : key === "ArrowUp" ? "top" : undefined;
+              if (!side) return;
+              const target = event.target as Element;
+              if (target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+              if (keysMode !== "focus" && (direction === "x" ? side === "top" || side === "bottom" : side === "left" || side === "right")) return;
               event.preventDefault();
-              stepPage(delta as -1 | 1, "keys");
+              event.stopPropagation();
+              if (keysMode === "focus") {
+                handle.moveFocus(side, { duration: 0, reason: "keys" });
+              } else if (keysMode === "step") {
+                handle.step(side, { reason: "keys" });
+              } else {
+                const delta = (side === "top" || side === (reverseX ? "right" : "left") ? -1 : 1) * keyStep;
+                handle.pan(direction === "x" ? { x: delta } : { y: delta }, { duration: 0, reason: "keys" });
+              }
             }}
             onWheel={(event) => {
               const wheel = event as WheelEvent;

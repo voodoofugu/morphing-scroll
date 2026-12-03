@@ -17,7 +17,7 @@ version or publication status.
 | Direction and origin | `x`, `y`, and one-axis `fromRight` work | `hybrid` and its `fromRight` interactions |
 | Position policies | Initial pixel/end position and one-axis `stickToEnd` work | `loop`; hybrid axis pairs |
 | Render windows | Fixed-size and keyed measured one-axis windows in `virtual` and `lazy` modes | Further layout modes and `deferLoadOnScroll` |
-| Inputs | Wheel, mouse/pen drag, arrow keys work | Touch gesture ownership, momentum, nested pointer handoff, configurable keys and wheel modes |
+| Inputs | Wheel, mouse/pen drag, and `controls.keys` pan/step/focus modes work on one axis | Touch gesture ownership, momentum, nested pointer handoff, wheel modes |
 | Bars and arrows | Custom thumb, page markers, arrow content work | Bar window/reverse/hover settings, arrow space reservation, full slider bar drag |
 | Edges and visibility | One-axis CSS signals work | Edge content/orientation and hybrid behavior |
 | Events | Position, scrolling activity, rendered-key, and one-axis page navigation callbacks work | Overscroll; navigation for all command and gesture paths |

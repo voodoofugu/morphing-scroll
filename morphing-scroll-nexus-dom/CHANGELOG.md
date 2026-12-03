@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support `controls.keys` pan, step, and focus modes with a configurable pan
+  distance; ordinary scrolls now use the React default 40 px key step.
 - Move focus by cell geometry in fixed grids, including virtual objects and
   right-origin columns; keep a fully visible target in place.
 - Lay out numeric objects in responsive rows or columns, with `objects.lines`,

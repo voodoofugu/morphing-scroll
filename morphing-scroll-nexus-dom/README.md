@@ -187,7 +187,7 @@ marker has `aria-current="page"`:
 | `controls.drag` | `boolean` | Drag scrollable content with a mouse or pen. Touch continues to use native browser scrolling. |
 | `controls.bar` | `JSX \| JSX[] \| { element: JSX \| JSX[]; edgeGap?: number; trackGap?: number; thumbMinSize?: number }` | One custom draggable thumb in scroll mode, or one marker per page in slider modes. |
 | `controls.wheel` | `boolean` | Map a vertical wheel to horizontal scrolling. At the rail edge, the wheel can scroll an outer page. Defaults to on in scroll mode and off in slider modes. |
-| `controls.keys` | `boolean \| { mode: "focus" }` | Enable page stepping from the focused viewport in slider modes. |
+| `controls.keys` | `boolean \| { mode?: "pan" \| "step" \| "focus"; step?: number }` | Arrow keys pan by 40 px in scroll mode and step pages in slider modes by default. `pan` accepts a custom pixel step; `focus` follows objects, including across fixed grids. Keys are enabled when `controls` is omitted, and disabled when an explicit `controls` set omits them. |
 | `initialPosition` | `number \| "end" \| [x, y]` | Initial pixel position or content end. `"end"` waits for scrollable content and applies once. Default `0`. |
 | `stickToEnd` | `boolean` | Open at the end and follow content growth. Pauses when the reader scrolls away; resumes on returning to the end. |
 | `render` | `"virtual" \| "lazy" \| { mode: "virtual" \| "lazy"; rootMargin?: number }` | Window fixed-size or measured natural-size objects. Lazy mode keeps previously mounted objects. |

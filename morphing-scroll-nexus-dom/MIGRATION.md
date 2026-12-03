@@ -38,6 +38,9 @@ It is not a drop-in replacement for the React component.
    `wrapper` now accepts `margin`, `minSize`, and `align` for one-axis layouts.
    Margins enter virtual object positions and slider page stops; `"full"`
    minimum size subtracts those margins from the viewport.
+   `controls.keys` accepts `pan`, `step`, and `focus` modes. In ordinary scroll
+   mode, arrow keys pan 40 px by default; an explicit `controls` set must name
+   `keys` to enable them.
    Numeric `objects.size` now fills as many cross-axis cells as fit, as in the
    React version. Set `objects.lines: 1` for a single row or column; use
    `objects.order` and `objects.align` for placement of a fixed-size grid.
