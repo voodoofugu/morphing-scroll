@@ -101,7 +101,9 @@ For a fixed two-axis grid, set `direction="hybrid"` and numeric `objects.size`.
 column order; it defaults to one. Both axes accept native scrolling, mouse or
 pen drag, keyboard focus, and `ref` commands. Virtual windows intersect both
 viewport axes. Static children and keyed `items` can use `render="virtual"` or
-`"lazy"`; `objects.empty: "clear"` closes gaps after empty cells.
+`"lazy"`; `objects.empty: "clear"` closes gaps after empty cells. A pair in
+`initialPosition` opens at either axis end, and `stickToEnd={[x, y]}` follows
+growing content independently on each axis.
 
 For page content with a natural height, omit `objects` and put one JSX object
 inside a parent with a defined size:
@@ -214,7 +216,7 @@ marker has `aria-current="page"`:
 | `controls.wheel` | `boolean \| { changeDirection?: boolean; changeDirectionBtn?: string \| string[] }` | Map a vertical wheel to horizontal scrolling, while a nested native overflow takes the wheel until its edge. `false` disables native wheel scrolling but leaves commands available. Defaults to on in scroll mode and off in slider modes. Direction switching only takes effect when hybrid mode is added. |
 | `controls.keys` | `boolean \| { mode?: "pan" \| "step" \| "focus"; step?: number }` | Arrow keys pan by 40 px in scroll mode and step pages in slider modes by default. `pan` accepts a custom pixel step; `focus` follows objects, including across fixed grids. Keys are enabled when `controls` is omitted, and disabled when an explicit `controls` set omits them. |
 | `initialPosition` | `number \| "end" \| [x, y]` | Initial pixel position or content end. `"end"` waits for scrollable content and applies once. Default `0`. |
-| `stickToEnd` | `boolean` | Open at the end and follow content growth. Pauses when the reader scrolls away; resumes on returning to the end. |
+| `stickToEnd` | `boolean \| [boolean, boolean]` | Open at the end and follow content growth on either axis. Pauses when the reader scrolls away; resumes on returning to the end. |
 | `render` | `"virtual" \| "lazy" \| { mode: "virtual" \| "lazy"; rootMargin?: number; deferLoadOnScroll?: boolean }` | Window fixed-size or measured natural-size objects. Lazy mode keeps previously mounted objects; deferred mode waits for scroll idle before loading new content. |
 | `fallback` | `JSX \| { loading?: JSX; empty?: JSX }` | Loading node for deferred virtual objects and empty node for `objects.empty: "fallback"`. One node serves both states. |
 | `trackVisibility` | `boolean` | Set `--ms-content-visibility` from `0` to `1` on each mounted object according to its visible fraction. |

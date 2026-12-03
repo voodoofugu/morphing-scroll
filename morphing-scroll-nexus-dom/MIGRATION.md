@@ -39,8 +39,9 @@ It is not a drop-in replacement for the React component.
    `onRenderedKeysChange` to observe the objects currently mounted by a
    virtual or lazy window.
    `initialPosition="end"` opens at the end once content is scrollable;
-   `stickToEnd` follows later growth until the reader scrolls away. In one-axis
-   sliders, `onNavigate` reports page turns with the same `reason`, `axis`,
+   `stickToEnd` follows later growth until the reader scrolls away. In fixed
+   hybrid grids, a pair sets the axes independently. In one-axis sliders,
+   `onNavigate` reports page turns with the same `reason`, `axis`,
    `from`, and `to` fields as the React version. Hybrid axis pairs and the
    remaining gesture paths still need parity work.
    `fromRight` mirrors one-axis horizontal lists and keeps public x positions

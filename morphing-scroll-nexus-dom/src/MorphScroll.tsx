@@ -63,7 +63,7 @@ type BaseProps = {
   trackVisibility?: boolean;
   edge?: boolean | Renderable | EdgeOptions;
   initialPosition?: number | "end" | [number | "end", number | "end"];
-  stickToEnd?: boolean;
+  stickToEnd?: boolean | [boolean, boolean];
   onScrollPosition?: (
     left: number,
     top: number,
@@ -158,9 +158,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
         keys: controlInput.includes("keys"), arrows: controlInput.includes("arrows") }
     : controlInput ?? {};
   if (direction === "hybrid" && (mode !== "scroll" ||
-      wrapper || edge || trackVisibility || stickToEnd || controls.bar || controls.arrows ||
+      wrapper || edge || trackVisibility || controls.bar || controls.arrows ||
       typeof controls.wheel === "object" ||
-      size === "auto" || (Array.isArray(initialPosition) ? initialPosition.includes("end") : initialPosition === "end") ||
+      size === "auto" ||
       typeof objects?.size !== "number" &&
         (!Array.isArray(objects?.size) || objects.size.some((value) => typeof value !== "number")))) {
     throw new Error('MorphScroll hybrid currently requires fixed-size objects in scroll mode without overlays or configured wheel direction.');
@@ -238,6 +238,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const [initialX, initialY] = typeof initialPosition === "string"
     ? [initialPosition, initialPosition]
     : typeof initialPosition === "number" ? [initialPosition, initialPosition] : initialPosition;
+  const [stickX, stickY] = Array.isArray(stickToEnd) ? stickToEnd : [stickToEnd, stickToEnd];
+  const stickAxis = direction === "x" ? stickX : stickY;
   const initialAxis = direction === "x" ? initialX : initialY;
   if (((direction === "x" && fullWidth) || (direction === "y" && fullHeight)) && !viewportPages) {
     throw new Error('MorphScroll objects.size "full" along the scroll axis requires viewport pages.');
@@ -510,7 +512,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     const count = list ? activeLiveIds.length : activeIndices.length;
     let indices: number[];
     if (windowed && direction === "hybrid") {
-      const x = viewport ? reverseX ? Math.max(0, viewport.scrollWidth - viewport.clientWidth) - viewport.scrollLeft : viewport.scrollLeft : initialX as number;
+      const x = viewport ? reverseX ? Math.max(0, viewport.scrollWidth - viewport.clientWidth) - viewport.scrollLeft : viewport.scrollLeft : initialX === "end" ? 0 : initialX;
       const extentX = viewport?.clientWidth || width;
       indices = [];
       uniform.boxes.forEach((box, index) => {
@@ -632,7 +634,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
         if (!layout) return;
         const current = viewport ? axisPosition(viewport) : 0;
         const active = navigatedPage ?? pageModel?.pageAt(current) ??
-          (initialAxis === "end" || stickToEnd ? Math.max(0, layout.model.count - 1) : layout.model.pageAt(initialAxis));
+          (initialAxis === "end" || stickAxis ? Math.max(0, layout.model.count - 1) : layout.model.pageAt(initialAxis));
         pageModel = layout.model;
         navigatedPage = active;
         set({ insets: layout.inset });
@@ -739,9 +741,15 @@ export function MorphScroll<Item extends IdentifiedItem>({
   let commandFrame = 0;
   let focusFrame = 0;
   let knownMax = 0;
+  let knownMaxX = 0;
+  let knownMaxY = 0;
   let lastLogicalX = initialX === "end" ? 0 : initialX;
-  let followingEnd = stickToEnd;
-  let pendingInitialEnd = initialAxis === "end" && !stickToEnd;
+  let followingEnd = stickAxis;
+  let followingEndX = stickX;
+  let followingEndY = stickY;
+  let pendingInitialEnd = initialAxis === "end" && !stickAxis;
+  let pendingInitialEndX = initialX === "end" && !stickX;
+  let pendingInitialEndY = initialY === "end" && !stickY;
 
   const xMax = (element: HTMLDivElement) => Math.max(0, element.scrollWidth - element.clientWidth);
   const readX = (element: HTMLDivElement) => reverseX ? xMax(element) - element.scrollLeft : element.scrollLeft;
@@ -757,12 +765,29 @@ export function MorphScroll<Item extends IdentifiedItem>({
     else element.scrollTop = value;
   };
   const reconcileEnd = (element: HTMLDivElement) => {
+    if (direction === "hybrid") {
+      const maxX = xMax(element);
+      const maxY = Math.max(0, element.scrollHeight - element.clientHeight);
+      if (reverseX && maxX !== knownMaxX) writeX(element, lastLogicalX);
+      if (followingEndX || pendingInitialEndX && maxX > 0) {
+        writeX(element, maxX);
+        pendingInitialEndX = false;
+      }
+      if (followingEndY || pendingInitialEndY && maxY > 0) {
+        element.scrollTop = maxY;
+        pendingInitialEndY = false;
+      }
+      knownMaxX = maxX;
+      knownMaxY = maxY;
+      if (reverseX) lastLogicalX = readX(element);
+      return;
+    }
     const max = reverseX ? xMax(element) : axisMax(element);
     if (reverseX && max !== knownMax) writeX(element, lastLogicalX);
     if (followingEnd || pendingInitialEnd && max > 0) {
       setAxisPosition(element, max);
       pendingInitialEnd = false;
-      if (!stickToEnd && !reverseX) {
+      if (!stickAxis && !reverseX) {
         wrapperObserver?.disconnect();
         wrapperObserver = undefined;
       }
@@ -1592,7 +1617,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
                 observer = new ResizeObserver(report);
                 observer.observe(current);
                 const wrapper = current.querySelector<HTMLElement>(".ms-objects-wrapper");
-                if (wrapper && (stickToEnd || pendingInitialEnd || reverseX)) {
+                if (wrapper && (stickX || stickY || pendingInitialEnd || pendingInitialEndX || pendingInitialEndY || reverseX)) {
                   wrapperObserver = new ResizeObserver(report);
                   wrapperObserver.observe(wrapper);
                 }
@@ -1606,9 +1631,17 @@ export function MorphScroll<Item extends IdentifiedItem>({
             onScroll={(event) => {
               const element = event.currentTarget as HTMLDivElement;
               if (pageMode) acts.resizeViewport(element.clientWidth, element.clientHeight);
-              if (reverseX && xMax(element) !== knownMax) reconcileEnd(element);
-              if (stickToEnd) followingEnd = axisPosition(element) >= knownMax - 1;
-              if (pendingInitialEnd && axisPosition(element) > 0) pendingInitialEnd = false;
+              if (direction === "hybrid") {
+                if (xMax(element) !== knownMaxX || Math.max(0, element.scrollHeight - element.clientHeight) !== knownMaxY) reconcileEnd(element);
+                if (stickX) followingEndX = readX(element) >= knownMaxX - 1;
+                if (stickY) followingEndY = element.scrollTop >= knownMaxY - 1;
+                if (pendingInitialEndX && readX(element) > 0) pendingInitialEndX = false;
+                if (pendingInitialEndY && element.scrollTop > 0) pendingInitialEndY = false;
+              } else {
+                if (reverseX && xMax(element) !== knownMax) reconcileEnd(element);
+                if (stickAxis) followingEnd = axisPosition(element) >= knownMax - 1;
+                if (pendingInitialEnd && axisPosition(element) > 0) pendingInitialEnd = false;
+              }
               reportScrolling();
               updatePosition(element, state.visible, acts.report);
             }}

@@ -103,3 +103,16 @@ test("closes both dimensions after clearing an empty hybrid cell", async ({ page
     await expect(rows.first()).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
   }
 });
+
+test("opens at both ends and follows only the selected hybrid axis", async ({ page }) => {
+  await page.goto("./hybrid.html");
+  const viewport = page.locator("#end-grid .ms-viewport");
+  await expect.poll(() => viewport.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([80, 10]);
+  await page.locator("#append-end").click({ clickCount: 3 });
+  await expect.poll(() => viewport.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([80, 80]);
+  await viewport.evaluate((element) => { element.scrollTop = 20; });
+  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(20);
+  await page.locator("#append-end").click();
+  await expect.poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(150);
+  expect(await viewport.evaluate((element) => element.scrollTop)).toBe(20);
+});

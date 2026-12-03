@@ -33,6 +33,16 @@ const EmptyLive = component(({ $ }) => <div id="empty-live"><MorphScroll directi
   objects={{ size: [80, 60], gap: 10, lines: 2, empty: "clear" }} render="virtual"
   items={$.rows} renderItem={(item) => item.branch((value) => value.shown ? <div>{value.id}</div> : null)} />
 </div>, [emptyLiveModel]);
+let endIndex = 6;
+const endModel = store({ state: { rows: Array.from({ length: 6 }, (_, index) => ({ id: `end-${index + 1}` })) },
+  acts: ({ list }) => ({ append: () => list("rows").append({ id: `end-${++endIndex}` }) }) });
+const EndGrid = component(({ $, acts }) => <>
+  <button id="append-end" onClick={acts.append}>Append end</button>
+  <div id="end-grid"><MorphScroll direction="hybrid" size={[180, 120]} initialPosition={["end", "end"]}
+    stickToEnd={[false, true]} objects={{ size: [80, 60], gap: 10, lines: 3 }} render="virtual"
+    items={$.rows} renderItem={(item) => <div>{item.map((value) => value.id)}</div>} />
+  </div>
+</>, [endModel]);
 createApp(<>
   <div id="grid"><MorphScroll ref={grid} direction="hybrid" size={[180, 120]}
     objects={{ size: [80, 60], gap: 10, lines: 3 }} controls={{ drag: true, keys: { mode: "focus" } }}
@@ -62,5 +72,6 @@ createApp(<>
     {Array.from({ length: 4 }, (_, index) => <div key={`survivor-${index + 1}`}>Survivor {index + 1}</div>)}
   </MorphScroll></div>
   <EmptyLive />
+  <EndGrid />
 </>, "#app");
 Object.assign(window, { hybridGrid: grid, hybridColumn: column, hybridColumnOrder: columnOrder, hybridVirtual: virtual, hybridRight: right, hybridLive: live, hybridPositions: positions });
