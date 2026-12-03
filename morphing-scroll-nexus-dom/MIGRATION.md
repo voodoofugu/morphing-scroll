@@ -56,7 +56,8 @@ It is not a drop-in replacement for the React component.
    `keys` to enable them.
    A nested native overflow now takes the wheel before a horizontal rail;
    `controls.wheel: false` disables the rail's native wheel scrolling while
-   commands can still move it. Hybrid wheel direction options remain pending.
+   commands can still move it. In hybrid mode, `controls.wheel.changeDirection`
+   gives the wheel to x; Shift or `changeDirectionBtn` temporarily gives it to y.
    Numeric `objects.size` now fills as many cross-axis cells as fit, as in the
    React version. Set `objects.lines: 1` for a single row or column; use
    `objects.order` and `objects.align` for placement of a fixed-size grid.

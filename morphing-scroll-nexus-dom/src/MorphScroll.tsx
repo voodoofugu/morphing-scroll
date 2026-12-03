@@ -159,13 +159,28 @@ export function MorphScroll<Item extends IdentifiedItem>({
     : controlInput ?? {};
   if (direction === "hybrid" && (mode !== "scroll" ||
       wrapper || edge || trackVisibility || controls.bar || controls.arrows ||
-      typeof controls.wheel === "object" ||
       size === "auto" ||
       typeof objects?.size !== "number" &&
         (!Array.isArray(objects?.size) || objects.size.some((value) => typeof value !== "number")))) {
-    throw new Error('MorphScroll hybrid currently requires fixed-size objects in scroll mode without overlays or configured wheel direction.');
+    throw new Error('MorphScroll hybrid currently requires fixed-size objects in scroll mode without overlays.');
   }
   const wheelEnabled = controls.wheel === undefined ? mode === "scroll" : Boolean(controls.wheel);
+  const wheelConfig = typeof controls.wheel === "object" ? controls.wheel : undefined;
+  if (wheelConfig?.changeDirection && direction !== "hybrid") {
+    throw new Error('MorphScroll controls.wheel.changeDirection requires direction="hybrid".');
+  }
+  const flipCombos = wheelConfig?.changeDirection ?
+    (wheelConfig.changeDirectionBtn === undefined ? ["ShiftLeft", "ShiftRight"]
+      : Array.isArray(wheelConfig.changeDirectionBtn) ? wheelConfig.changeDirectionBtn : [wheelConfig.changeDirectionBtn])
+      .map((entry) => entry.split("+").map((code) => code.trim()).filter(Boolean)).filter((combo) => combo.length > 0) : [];
+  const heldWheelKeys = new Set<string>();
+  const flipsWheel = (event: WheelEvent) => flipCombos.some((combo) => combo.every((code) => {
+    if (code === "ShiftLeft" || code === "ShiftRight") return event.shiftKey;
+    if (code === "ControlLeft" || code === "ControlRight") return event.ctrlKey;
+    if (code === "AltLeft" || code === "AltRight") return event.altKey;
+    if (code === "MetaLeft" || code === "MetaRight") return event.metaKey;
+    return heldWheelKeys.has(code);
+  }));
   const keysEnabled = controlInput === undefined || Boolean(controls.keys);
   const keysConfig = typeof controls.keys === "object" ? controls.keys : undefined;
   const keysMode = keysConfig?.mode ?? (mode === "scroll" ? "pan" : "step");
@@ -1664,6 +1679,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
               if (drag) event.preventDefault();
             }}
             onKeyDown={(event) => {
+              heldWheelKeys.add((event as KeyboardEvent).code);
               if (!keysEnabled || !viewport) return;
               const key = (event as KeyboardEvent).key;
               const side = key === "ArrowRight" ? "right" : key === "ArrowLeft" ? "left"
@@ -1683,9 +1699,28 @@ export function MorphScroll<Item extends IdentifiedItem>({
                 handle.pan(direction === "x" || direction === "hybrid" && (side === "left" || side === "right") ? { x: delta } : { y: delta }, { duration: 0, reason: "keys" });
               }
             }}
+            onKeyUp={(event) => { heldWheelKeys.delete((event as KeyboardEvent).code); }}
+            onBlur={() => { heldWheelKeys.clear(); }}
             onWheel={(event) => {
               const wheel = event as WheelEvent;
               if (pageMode && direction === "y" && wheel.deltaY !== 0) pendingNavigateReason = "wheel";
+              if (direction === "hybrid" && wheelEnabled && wheelConfig?.changeDirection && viewport) {
+                if (nativeWheelHasPriority(wheel, viewport)) return;
+                const preferred = flipsWheel(wheel) ? "y" : "x";
+                const axis = (preferred === "x" ? xMax(viewport) : viewport.scrollHeight - viewport.clientHeight) > 0
+                  ? preferred : preferred === "x" ? "y" : "x";
+                const delta = wheel.deltaY || wheel.deltaX;
+                if (axis === "x") {
+                  const previous = readX(viewport);
+                  const next = Math.max(0, Math.min(xMax(viewport), previous + delta));
+                  if (next !== previous) { writeX(viewport, next); wheel.preventDefault(); }
+                } else {
+                  const previous = viewport.scrollTop;
+                  const next = Math.max(0, Math.min(viewport.scrollHeight - viewport.clientHeight, previous + delta));
+                  if (next !== previous) { viewport.scrollTop = next; wheel.preventDefault(); }
+                }
+                return;
+              }
               if (direction !== "x" || !wheelEnabled) return;
               if (wheel.deltaX !== 0 || wheel.deltaY === 0 || !viewport) return;
               if (nativeWheelHasPriority(wheel, viewport)) return;

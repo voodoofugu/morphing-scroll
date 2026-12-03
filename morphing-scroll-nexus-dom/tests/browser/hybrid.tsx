@@ -73,5 +73,20 @@ createApp(<>
   </MorphScroll></div>
   <EmptyLive />
   <EndGrid />
+  <div id="wheel-grid"><MorphScroll direction="hybrid" size={[180, 120]}
+    controls={{ wheel: { changeDirection: true } }}
+    objects={{ size: [80, 60], gap: 10, lines: 3 }}>
+    {Array.from({ length: 12 }, (_, index) => <div key={`wheel-${index + 1}`}>Wheel {index + 1}</div>)}
+  </MorphScroll></div>
+  <div id="wheel-fallback"><MorphScroll direction="hybrid" size={[180, 120]}
+    controls={{ wheel: { changeDirection: true } }}
+    objects={{ size: [80, 60], gap: 10, lines: 1 }}>
+    {Array.from({ length: 12 }, (_, index) => <div key={`wheel-fallback-${index + 1}`}>Wheel fallback {index + 1}</div>)}
+  </MorphScroll></div>
+  <div id="wheel-combo"><MorphScroll direction="hybrid" size={[180, 120]}
+    controls={{ wheel: { changeDirection: true, changeDirectionBtn: "ShiftLeft+KeyX" } }}
+    objects={{ size: [80, 60], gap: 10, lines: 3 }}>
+    {Array.from({ length: 12 }, (_, index) => <div key={`combo-${index + 1}`}>Combo {index + 1}</div>)}
+  </MorphScroll></div>
 </>, "#app");
 Object.assign(window, { hybridGrid: grid, hybridColumn: column, hybridColumnOrder: columnOrder, hybridVirtual: virtual, hybridRight: right, hybridLive: live, hybridPositions: positions });

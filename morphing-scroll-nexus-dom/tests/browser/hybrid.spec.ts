@@ -116,3 +116,30 @@ test("opens at both ends and follows only the selected hybrid axis", async ({ pa
   await expect.poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(150);
   expect(await viewport.evaluate((element) => element.scrollTop)).toBe(20);
 });
+
+test("switches hybrid wheel priority with Shift and falls back to the scrollable axis", async ({ page }) => {
+  await page.goto("./hybrid.html");
+  const viewport = page.locator("#wheel-grid .ms-viewport");
+  await viewport.hover();
+  await page.mouse.wheel(0, 60);
+  await expect.poll(() => viewport.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([60, 0]);
+  await page.keyboard.down("Shift");
+  await page.mouse.wheel(0, 60);
+  await expect.poll(() => viewport.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([60, 60]);
+  await page.keyboard.up("Shift");
+  const fallback = page.locator("#wheel-fallback .ms-viewport");
+  await fallback.hover();
+  await page.mouse.wheel(0, 60);
+  await expect.poll(() => fallback.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([0, 60]);
+  const combo = page.locator("#wheel-combo .ms-viewport");
+  await combo.focus();
+  await combo.hover();
+  await page.keyboard.down("Shift");
+  await page.mouse.wheel(0, 40);
+  await expect.poll(() => combo.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([40, 0]);
+  await page.keyboard.down("x");
+  await page.mouse.wheel(0, 40);
+  await expect.poll(() => combo.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([40, 40]);
+  await page.keyboard.up("x");
+  await page.keyboard.up("Shift");
+});

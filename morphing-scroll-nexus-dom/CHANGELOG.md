@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Prioritize horizontal wheel movement in hybrid grids with
+  `controls.wheel.changeDirection`; Shift or configured key combinations switch
+  axes temporarily, and an unavailable axis falls back to the other.
 - Open fixed hybrid grids at `initialPosition="end"` on either axis and let a
   `stickToEnd` pair follow growing content per axis.
 - Add fixed-size static and keyed live `direction="hybrid"` scroll grids with
