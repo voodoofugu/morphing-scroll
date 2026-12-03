@@ -83,6 +83,10 @@ content visible while scrolling and shows `fallback` for newly reached objects
 until movement stops. Pass a node or `{ loading: node }`. In lazy mode, new
 objects wait to mount until movement stops. Measured windows reserve the
 estimated object size while a loading fallback is shown.
+With `objects.empty: "fallback"`, an object with no element children keeps
+its place and displays `fallback.empty`. A single fallback node serves both
+loading and empty states; named `empty` falls back to named `loading` when
+omitted. A changing object is checked again when its DOM children change.
 
 For page content with a natural height, omit `objects` and put one JSX object
 inside a parent with a defined size:
@@ -182,6 +186,7 @@ marker has `aria-current="page"`:
 | `objects.lines` | `number` | Maximum number of cells across the scroll axis for numeric object sizes. Without it, as many cells fit as the viewport allows. Use `1` for a single row or column. |
 | `objects.order` | `"row" \| "column"` | Fill rows or columns first. Default `"row"`. Numeric object sizes are required. |
 | `objects.align` | `"start" \| "center" \| "end"` | Align the incomplete final row or column. Numeric object sizes are required. |
+| `objects.empty` | `"fallback" \| { mode: "fallback"; clickTrigger?: string \| { selector: string; delay?: number } }` | Show `fallback.empty` inside an object with no element children. `clickTrigger` also checks after a matching click. `"clear"` is still pending. |
 | `items` | `LiveValue<readonly { id: string \| number }[]>` | Reactive list, used with `renderItem`. |
 | `renderItem` | `(item, index) => JSX` | Renders one live list item. |
 | `direction` | `"x" \| "y"` | Scroll axis. Default `"y"`. A vertical wheel moves an `x` scroll. |
@@ -196,7 +201,7 @@ marker has `aria-current="page"`:
 | `initialPosition` | `number \| "end" \| [x, y]` | Initial pixel position or content end. `"end"` waits for scrollable content and applies once. Default `0`. |
 | `stickToEnd` | `boolean` | Open at the end and follow content growth. Pauses when the reader scrolls away; resumes on returning to the end. |
 | `render` | `"virtual" \| "lazy" \| { mode: "virtual" \| "lazy"; rootMargin?: number; deferLoadOnScroll?: boolean }` | Window fixed-size or measured natural-size objects. Lazy mode keeps previously mounted objects; deferred mode waits for scroll idle before loading new content. |
-| `fallback` | `JSX \| { loading?: JSX; empty?: JSX }` | Loading node for new virtual objects while `deferLoadOnScroll` is active. The `empty` slot is reserved for future empty-object behavior. |
+| `fallback` | `JSX \| { loading?: JSX; empty?: JSX }` | Loading node for deferred virtual objects and empty node for `objects.empty: "fallback"`. One node serves both states. |
 | `trackVisibility` | `boolean` | Set `--ms-content-visibility` from `0` to `1` on each mounted object according to its visible fraction. |
 | `edge` | `boolean \| JSX \| { element?: JSX; size?: number }` | Add before and after `.ms-edge` slots with `--ms-edge-visibility` (`0` or `1`) and `ms-disabled` at a closed edge. A single custom node is rotated to each side inside `.ms-edge-inner`. `size` sets strip thickness; without it, application CSS decides. |
 | `className` | `string` | Class on the outer element. |

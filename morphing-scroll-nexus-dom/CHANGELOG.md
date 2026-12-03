@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show `fallback.empty` for objects with no element children under
+  `objects.empty: "fallback"`, updating when static or live content changes.
 - Defer new virtual or lazy content until scroll idle with
   `render.deferLoadOnScroll`; show `fallback.loading` in virtual windows and
   reserve estimated space for measured objects.

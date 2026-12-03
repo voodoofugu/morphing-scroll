@@ -54,6 +54,7 @@ type BaseProps = {
     lines?: number;
     order?: "row" | "column";
     align?: Align;
+    empty?: "fallback" | { mode: "fallback"; clickTrigger?: string | { selector: string; delay?: number } };
   };
   render?: "virtual" | "lazy" | { mode: "virtual" | "lazy"; rootMargin?: number; deferLoadOnScroll?: boolean };
   fallback?: Renderable | { loading?: Renderable; empty?: Renderable };
@@ -175,6 +176,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
   }
   if (render && render !== "virtual" && render !== "lazy" && render.mode !== "virtual" && render.mode !== "lazy") {
     throw new Error('MorphScroll render mode must be "virtual" or "lazy".');
+  }
+  if (objects?.empty && (typeof objects.empty === "string" ? objects.empty !== "fallback" : objects.empty.mode !== "fallback")) {
+    throw new Error('MorphScroll objects.empty currently supports "fallback" only.');
   }
   const edgeOptions = edge && typeof edge === "object" && !Array.isArray(edge) &&
     !("kind" in edge) && !("get" in edge)
@@ -417,6 +421,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const deferLoadOnScroll = Boolean(windowed && "deferLoadOnScroll" in windowed && windowed.deferLoadOnScroll);
   const loadingFallback = fallback && typeof fallback === "object" && !Array.isArray(fallback) &&
     ("loading" in fallback || "empty" in fallback) ? fallback.loading : fallback as Renderable;
+  const emptyFallback = fallback && typeof fallback === "object" && !Array.isArray(fallback) &&
+    ("loading" in fallback || "empty" in fallback) ? fallback.empty ?? fallback.loading : fallback as Renderable;
   const windowPosition = (position: number) => position - marginBefore;
   if (!Number.isFinite(rootMargin) || rootMargin < 0) {
     throw new Error("MorphScroll render.rootMargin must be a non-negative pixel value.");
@@ -437,6 +443,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const loadedContent = new Set<string | number>();
   let scrolling = false;
   const measuredSizes = new Map<string | number, number>();
+  const emptyObservers = new Map<string | number, MutationObserver>();
+  const emptyChecks = new Map<string | number, () => void>();
+  const emptyTimers = new Set<ReturnType<typeof setTimeout>>();
   const liveList = () => {
     const list = liveItems!.get();
     if (list !== indexedList) {
@@ -831,6 +840,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
     sliderController?.abort();
     for (const watched of variableObservers.values()) watched.disconnect();
     variableObservers.clear();
+    for (const watched of emptyObservers.values()) watched.disconnect();
+    emptyObservers.clear();
+    emptyChecks.clear();
+    for (const timer of emptyTimers) clearTimeout(timer);
     if (scrollIdleTimer !== undefined) clearTimeout(scrollIdleTimer);
     if (barHideTimer !== undefined) clearTimeout(barHideTimer);
     if (barLeaveTimer !== undefined) clearTimeout(barLeaveTimer);
@@ -1179,6 +1192,32 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const snapAlign = !pageMode ? undefined : !reverseX
     ? objectPages ? pageAlign : "start"
     : objectPages ? pageAlign === "start" ? "end" : pageAlign === "end" ? "start" : "center" : "end";
+  const watchEmpty = (id: string | number, node: Element | null) => {
+    if (!objects?.empty) return;
+    emptyObservers.get(id)?.disconnect();
+    emptyObservers.delete(id);
+    emptyChecks.delete(id);
+    if (!node) return;
+    const check = () => {
+      const placeholder = node.querySelector<HTMLElement>(":scope > .ms-empty-fallback");
+      if (!placeholder) return;
+      const empty = !Array.from(node.children).some((child) => child !== placeholder);
+      placeholder.hidden = !empty;
+    };
+    emptyChecks.set(id, check);
+    const observer = new MutationObserver(check);
+    observer.observe(node, { childList: true, subtree: true });
+    emptyObservers.set(id, observer);
+    queueMicrotask(check);
+  };
+  const checkEmptyAfterClick = (event: Event, id: string | number) => {
+    const trigger = typeof objects?.empty === "object" ? objects.empty.clickTrigger : undefined;
+    if (!trigger) return;
+    const { selector, delay = 0 } = typeof trigger === "string" ? { selector: trigger } : trigger;
+    if (!(event.target as Element).closest(selector)) return;
+    const timer = setTimeout(() => { emptyTimers.delete(timer); emptyChecks.get(id)?.(); }, delay);
+    emptyTimers.add(timer);
+  };
   const draw = (
     child: Renderable,
     index: number,
@@ -1191,36 +1230,41 @@ export function MorphScroll<Item extends IdentifiedItem>({
       <div
         className="ms-object-box"
         ms-child={index + 1}
-        ref={variableLayout ? (node) => {
-          variableObservers.get(index)?.disconnect();
-          variableObservers.delete(index);
-          if (!node) return;
-          const element = node as HTMLDivElement;
-          const read = () => {
-            const rect = element.getBoundingClientRect();
-            measureVariable(index, direction === "x" ? rect.width : rect.height);
-          };
-          if (typeof ResizeObserver !== "undefined") {
-            const watcher = new ResizeObserver(read);
-            variableObservers.set(index, watcher);
-            watcher.observe(element);
+        ms-wrap-id={objects?.empty ? String(index) : undefined}
+        onClick={objects?.empty ? (event) => checkEmptyAfterClick(event, index) : undefined}
+        ref={(node) => {
+          watchEmpty(index, node as Element | null);
+          if (variableLayout) {
+            variableObservers.get(index)?.disconnect();
+            variableObservers.delete(index);
+            if (!node) return;
+            const element = node as HTMLDivElement;
+            const read = () => {
+              const rect = element.getBoundingClientRect();
+              measureVariable(index, direction === "x" ? rect.width : rect.height);
+            };
+            if (typeof ResizeObserver !== "undefined") {
+              const watcher = new ResizeObserver(read);
+              variableObservers.set(index, watcher);
+              watcher.observe(element);
+            }
+            read();
+          } else if (index === 0 && measured) {
+            firstObserver?.disconnect();
+            firstObserver = undefined;
+            const child = (node as HTMLDivElement | null)?.firstElementChild;
+            if (!child) return;
+            const read = () => {
+              const rect = child.getBoundingClientRect();
+              measure(rect.width, rect.height);
+            };
+            if (typeof ResizeObserver !== "undefined") {
+              firstObserver = new ResizeObserver(read);
+              firstObserver.observe(child);
+            }
+            read();
           }
-          read();
-        } : index === 0 && measured ? (node) => {
-          firstObserver?.disconnect();
-          firstObserver = undefined;
-          const child = (node as HTMLDivElement | null)?.firstElementChild;
-          if (!child) return;
-          const read = () => {
-            const rect = child.getBoundingClientRect();
-            measure(rect.width, rect.height);
-          };
-          if (typeof ResizeObserver !== "undefined") {
-            firstObserver = new ResizeObserver(read);
-            firstObserver.observe(child);
-          }
-          read();
-        } : undefined}
+        }}
         style={variableLayout ? layoutVersion.map(() => ({
           position: "absolute",
           right: reverseX ? "0" : undefined,
@@ -1238,6 +1282,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
         }))}
       >
         {child}
+        {objects?.empty && <div className="ms-empty-fallback" hidden>{emptyFallback ?? index}</div>}
       </div>
     );
   };
@@ -1278,7 +1323,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
       <div
         className="ms-object-box"
         ms-child={index.map((value) => value + 1)}
-        ref={variableLayout ? (node) => {
+        ms-wrap-id={objects?.empty ? String(id) : undefined}
+        onClick={objects?.empty ? (event) => checkEmptyAfterClick(event, id) : undefined}
+        ref={(node) => {
+          watchEmpty(id, node as Element | null);
+          if (!variableLayout) return;
           variableObservers.get(id)?.disconnect();
           variableObservers.delete(id);
           if (!node) return;
@@ -1293,7 +1342,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
             watcher.observe(element);
           }
           read();
-        } : undefined}
+        }}
         style={variableLayout ? layoutVersion.map(() => {
           liveList();
           const value = indexes.get(id) ?? 0;
@@ -1320,6 +1369,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
         })}
       >
         {deferLoadOnScroll && windowed ? deferredContent(id, () => renderItem(item, index), deferVersion) : renderItem(item, index)}
+        {objects?.empty && <div className="ms-empty-fallback" hidden>{emptyFallback ?? index.map((value) => value)}</div>}
       </div>
     );
   };
