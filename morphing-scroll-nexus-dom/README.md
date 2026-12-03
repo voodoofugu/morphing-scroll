@@ -183,13 +183,15 @@ marker has `aria-current="page"`:
 | `controls.bar` | `JSX \| JSX[] \| { element: JSX \| JSX[]; edgeGap?: number; trackGap?: number; thumbMinSize?: number }` | One custom draggable thumb in scroll mode, or one marker per page in slider modes. |
 | `controls.wheel` | `boolean` | Map a vertical wheel to horizontal scrolling. At the rail edge, the wheel can scroll an outer page. Defaults to on in scroll mode and off in slider modes. |
 | `controls.keys` | `boolean \| { mode: "focus" }` | Enable page stepping from the focused viewport in slider modes. |
-| `initialPosition` | `number \| [x, y]` | Initial scroll position in pixels. Default `0`. |
+| `initialPosition` | `number \| "end" \| [x, y]` | Initial pixel position or content end. `"end"` waits for scrollable content and applies once. Default `0`. |
+| `stickToEnd` | `boolean` | Open at the end and follow content growth. Pauses when the reader scrolls away; resumes on returning to the end. |
 | `render` | `"virtual" \| "lazy" \| { mode: "virtual" \| "lazy"; rootMargin?: number }` | Window fixed-size or measured natural-size objects. Lazy mode keeps previously mounted objects. |
 | `trackVisibility` | `boolean` | Set `--ms-content-visibility` from `0` to `1` on each mounted object according to its visible fraction. |
 | `edge.size` | `number` | Add before and after `.ms-edge` overlays with `--ms-edge-visibility` set to `0` or `1`. Style their appearance in the application. |
 | `className` | `string` | Class on the outer element. |
 | `onScrollPosition` | `(left, top, max, overscroll) => void` | Reports pixels. `overscroll` is `{ x: 0, y: 0 }` in this version. |
 | `onScrollingChange` | `(moving: boolean) => void` | Reports the start of scrolling and an idle state after 120 ms without a scroll event. |
+| `onNavigate` | `(event: NavigateEvent) => void` | Reports a page turn with `reason`, `axis`, `from`, and `to`. Control turns report when requested; free slider scrolling reports after settling. |
 
 `ResizeTracker` observes its wrapper's content-box size and calls
 `onResize(rect)`. Its `measure` prop accepts `"inner"` (default),

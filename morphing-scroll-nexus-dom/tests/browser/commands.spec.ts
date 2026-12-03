@@ -18,8 +18,9 @@ test("imperative commands reach virtual objects and release the handle", async (
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(4030);
   await page.evaluate(() => (window as any).scrollHandle.current.scrollTo("end", { duration: 0 }));
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(4890);
-  await page.evaluate(() => (window as any).scrollHandle.current.step("top"));
+  await page.evaluate(() => (window as any).scrollHandle.current.step("top", { reason: "gamepad" }));
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeLessThan(4890);
+  await expect.poll(() => page.evaluate(() => (window as any).navigation.at(-1))).toBe("gamepad:y:49->48");
 
   await page.evaluate(() => (window as any).disposeScroll());
   expect(await page.evaluate(() => (window as any).scrollHandle.current)).toBeNull();

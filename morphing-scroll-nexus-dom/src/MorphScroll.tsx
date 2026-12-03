@@ -25,6 +25,8 @@ export type MorphScrollHandle = {
   moveFocus(side: "top" | "right" | "bottom" | "left", options?: { duration?: number; reason?: string }): void;
 };
 
+export type NavigateEvent = { reason: string; axis: "x" | "y"; from: number; to: number };
+
 type HandleRef = ((handle: MorphScrollHandle | null) => void) | { current: MorphScrollHandle | null };
 
 type BaseProps = {
@@ -42,7 +44,8 @@ type BaseProps = {
   render?: "virtual" | "lazy" | { mode: "virtual" | "lazy"; rootMargin?: number };
   trackVisibility?: boolean;
   edge?: { size: number };
-  initialPosition?: number | Vec2;
+  initialPosition?: number | "end" | [number | "end", number | "end"];
+  stickToEnd?: boolean;
   onScrollPosition?: (
     left: number,
     top: number,
@@ -50,6 +53,7 @@ type BaseProps = {
     overscroll: { x: number; y: number },
   ) => void;
   onScrollingChange?: (moving: boolean) => void;
+  onNavigate?: (event: NavigateEvent) => void;
   onRenderedKeysChange?: (keys: string[]) => void;
 };
 
@@ -113,8 +117,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
   trackVisibility = false,
   edge,
   initialPosition = 0,
+  stickToEnd = false,
   onScrollPosition,
   onScrollingChange,
+  onNavigate,
   onRenderedKeysChange,
 }: MorphScrollProps<Item>) {
   if (size === undefined) {
@@ -170,7 +176,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const objectWidth = typeof widthOption === "number" ? widthOption : 0;
   const objectHeight = typeof heightOption === "number" ? heightOption : 0;
   const [gapX, gapY] = pair(objects?.gap ?? 0);
-  const [initialX, initialY] = pair(initialPosition);
+  const [initialX, initialY] = typeof initialPosition === "string"
+    ? [initialPosition, initialPosition]
+    : typeof initialPosition === "number" ? [initialPosition, initialPosition] : initialPosition;
+  const initialAxis = direction === "x" ? initialX : initialY;
   if (((direction === "x" && fullWidth) || (direction === "y" && fullHeight)) && !viewportPages) {
     throw new Error('MorphScroll objects.size "full" along the scroll axis requires viewport pages.');
   }
@@ -217,8 +226,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
       (!autoSize && ![width, height].every((value) => Number.isFinite(value) && value > 0))) {
     throw new Error('MorphScroll requires positive pixel sizes; size may be "auto", and objects.size may use "full", "auto", or "firstChild".');
   }
-  if (![gapX, gapY, initialX, initialY].every(Number.isFinite)) {
-    throw new Error("MorphScroll gap and initialPosition must contain finite pixel values.");
+  if (![gapX, gapY].every(Number.isFinite) ||
+      ![initialX, initialY].every((value) => value === "end" || typeof value === "number" && Number.isFinite(value))) {
+    throw new Error('MorphScroll gap requires finite pixels; initialPosition accepts finite pixels or "end".');
   }
   const items = liveItems ? [] : objectChildren(children);
   if (markerConfig && (markerConfig.element as readonly Renderable[]).length !== items.length) {
@@ -346,8 +356,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
 
   const local = store({
     state: {
-      left: initialX,
-      top: initialY,
+      left: initialX === "end" ? 0 : initialX,
+      top: initialY === "end" ? 0 : initialY,
       maxX: 0,
       maxY: 0,
       metrics: { firstWidth: 0, firstHeight: 0, viewportWidth: 0, viewportHeight: 0 } as Metrics,
@@ -356,7 +366,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
       layoutVersion: 0,
       insets: [0, 0] as Vec2,
       activePage: 0,
-      visible: visibleAt(direction === "x" ? initialX : initialY, direction === "x" ? width : height) as readonly (string | number)[],
+      visible: visibleAt(initialAxis === "end" ? 0 : initialAxis, direction === "x" ? width : height) as readonly (string | number)[],
     },
     acts: ({ get, set }) => {
       const reportPosition = (position: { left: number; top: number; maxX: number; maxY: number; visible: readonly (string | number)[] }) => {
@@ -386,8 +396,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
         const layout = calculatePages(measuredWidth, measuredHeight, viewportWidth, viewportHeight);
         if (!layout) return;
         const current = direction === "x" ? viewport?.scrollLeft ?? 0 : viewport?.scrollTop ?? 0;
-        const active = pageModel?.pageAt(current) ?? layout.model.pageAt(direction === "x" ? initialX : initialY);
+        const active = navigatedPage ?? pageModel?.pageAt(current) ?? layout.model.pageAt(initialAxis === "end" ? 0 : initialAxis);
         pageModel = layout.model;
+        navigatedPage = active;
         set({ insets: layout.inset, activePage: active });
         if (typeof requestAnimationFrame === "function") {
           cancelAnimationFrame(pageFrame);
@@ -455,6 +466,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
   });
   let viewport: HTMLDivElement | null = null;
   let observer: ResizeObserver | undefined;
+  let wrapperObserver: ResizeObserver | undefined;
   let firstObserver: ResizeObserver | undefined;
   let unsubscribeItems: (() => void) | undefined;
   let removeClickGuard: (() => void) | undefined;
@@ -469,10 +481,35 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const variableObservers = new Map<string | number, ResizeObserver>();
   let scrollIdleTimer: ReturnType<typeof setTimeout> | undefined;
   let scrolling = false;
+  let navigatedPage: number | null = null;
+  let pendingNavigateReason: string | null = null;
   let lastRenderedKeys: string[] | undefined;
   let attachedHandle = false;
   let commandFrame = 0;
   let focusFrame = 0;
+  let knownMax = 0;
+  let followingEnd = stickToEnd;
+  let pendingInitialEnd = initialAxis === "end" && !stickToEnd;
+
+  const axisPosition = (element: HTMLDivElement) => direction === "x" ? element.scrollLeft : element.scrollTop;
+  const axisMax = (element: HTMLDivElement) => Math.max(0, direction === "x"
+    ? element.scrollWidth - element.clientWidth : element.scrollHeight - element.clientHeight);
+  const setAxisPosition = (element: HTMLDivElement, value: number) => {
+    if (direction === "x") element.scrollLeft = value;
+    else element.scrollTop = value;
+  };
+  const reconcileEnd = (element: HTMLDivElement) => {
+    const max = axisMax(element);
+    if (followingEnd || pendingInitialEnd && max > 0) {
+      setAxisPosition(element, max);
+      pendingInitialEnd = false;
+      if (!stickToEnd) {
+        wrapperObserver?.disconnect();
+        wrapperObserver = undefined;
+      }
+    }
+    knownMax = max;
+  };
 
   const writeHandle = (value: MorphScrollHandle | null) => {
     if (typeof handleRef === "function") handleRef(value);
@@ -480,16 +517,28 @@ export function MorphScroll<Item extends IdentifiedItem>({
   };
 
   const reportScrolling = () => {
-    if (!onScrollingChange) return;
+    if (!onScrollingChange && !onNavigate) return;
     if (!scrolling) {
       scrolling = true;
-      onScrollingChange(true);
+      onScrollingChange?.(true);
     }
     if (scrollIdleTimer !== undefined) clearTimeout(scrollIdleTimer);
     scrollIdleTimer = setTimeout(() => {
       scrollIdleTimer = undefined;
+      if (drag) {
+        reportScrolling();
+        return;
+      }
       scrolling = false;
-      onScrollingChange(false);
+      onScrollingChange?.(false);
+      if (pageMode && pageModel && viewport) {
+        const landed = pageModel.pageAt(axisPosition(viewport));
+        if (navigatedPage !== null && landed !== navigatedPage) {
+          onNavigate?.({ reason: pendingNavigateReason ?? "scroll", axis: direction, from: navigatedPage, to: landed });
+        }
+        navigatedPage = landed;
+      }
+      pendingNavigateReason = null;
     }, 120);
   };
 
@@ -557,6 +606,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
 
   onCleanup(() => {
     observer?.disconnect();
+    wrapperObserver?.disconnect();
     firstObserver?.disconnect();
     unsubscribeItems?.();
     removeClickGuard?.();
@@ -574,17 +624,23 @@ export function MorphScroll<Item extends IdentifiedItem>({
     if (attachedHandle) writeHandle(null);
   });
 
-  const goToPage = (page: number) => {
+  const goToPage = (page: number, reason: string) => {
     if (!viewport || !pageModel?.count) return;
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(pageFrame);
     const current = direction === "x" ? viewport.scrollLeft : viewport.scrollTop;
     const target = pageModel.targetAt(page, current);
+    const from = navigatedPage ?? pageModel.pageAt(current);
+    const to = pageModel.pageAt(target);
+    navigatedPage = to;
+    pendingNavigateReason = null;
+    if (from !== to) onNavigate?.({ reason, axis: direction, from, to });
     if (direction === "x") viewport.scrollTo({ left: target, behavior: "smooth" });
     else viewport.scrollTo({ top: target, behavior: "smooth" });
   };
-  const stepPage = (delta: -1 | 1) => {
+  const stepPage = (delta: -1 | 1, reason: string) => {
     if (!viewport || !pageModel?.count) return;
     const current = direction === "x" ? viewport.scrollLeft : viewport.scrollTop;
-    goToPage(pageModel.next(pageModel.pageAt(current), delta));
+    goToPage(pageModel.next(navigatedPage ?? pageModel.pageAt(current), delta), reason);
   };
   const moveTo = (left: number, top: number, duration?: number) => {
     const element = viewport;
@@ -640,6 +696,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
       }
       const count = liveItems ? liveList().length : items.length;
       if (index < 0 || index >= count) return;
+      if (options?.reason) pendingNavigateReason = options.reason;
       const axisPosition = direction === "x" ? viewport.scrollLeft : viewport.scrollTop;
       const extent = direction === "x" ? viewport.clientWidth : viewport.clientHeight;
       const box = viewport.querySelector<HTMLElement>(`.ms-object-box[ms-child="${index + 1}"]`);
@@ -657,17 +714,25 @@ export function MorphScroll<Item extends IdentifiedItem>({
       moveTo(direction === "x" ? targetPosition : viewport.scrollLeft,
         direction === "y" ? targetPosition : viewport.scrollTop, options?.duration);
     },
-    step(side) {
+    step(side, options) {
       if (!viewport || (direction === "x" ? side !== "left" && side !== "right" : side !== "top" && side !== "bottom")) return;
       const delta = side === "right" || side === "bottom" ? 1 : -1;
-      if (pageModel) stepPage(delta);
+      if (pageModel) stepPage(delta, options?.reason ?? "arrows");
       else {
-        const amount = (direction === "x" ? viewport.clientWidth : viewport.clientHeight) * delta;
+        const extent = direction === "x" ? viewport.clientWidth : viewport.clientHeight;
+        if (extent <= 0) return;
+        const amount = extent * delta;
+        const current = axisPosition(viewport);
+        const next = Math.max(0, Math.min(axisMax(viewport), current + amount));
+        const from = Math.round(current / extent);
+        const to = Math.round(next / extent);
+        if (from !== to) onNavigate?.({ reason: options?.reason ?? "arrows", axis: direction, from, to });
         handle.pan(direction === "x" ? { x: amount } : { y: amount });
       }
     },
     pan(delta, options) {
       if (!viewport) return;
+      if (options?.reason) pendingNavigateReason = options.reason;
       moveTo(viewport.scrollLeft + (delta.x ?? 0), viewport.scrollTop + (delta.y ?? 0), options?.duration);
     },
     moveFocus(side, options) {
@@ -681,7 +746,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
         : Math.max(0, Math.floor((direction === "x" ? viewport.scrollLeft : viewport.scrollTop) / Math.max(1, step)));
       const delta = side === "right" || side === "bottom" ? 1 : -1;
       const next = Math.max(0, Math.min(count - 1, activeIndex < 0 ? current : current + delta));
-      handle.scrollToObject(next + 1, { duration: options?.duration ?? 0 });
+      handle.scrollToObject(next + 1, { duration: options?.duration ?? 0, reason: options?.reason });
       if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(focusFrame);
       const element = viewport;
       const deadline = performance.now() + 1000;
@@ -717,7 +782,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
     if (Math.abs(distance) >= 24 && target === pageModel.pageAt(origin)) {
       target = pageModel.next(target, distance < 0 ? 1 : -1);
     }
-    goToPage(target);
+    pendingNavigateReason = "scroll";
+    const destination = pageModel.targetAt(target, current);
+    if (direction === "x") viewport.scrollTo({ left: destination, behavior: "smooth" });
+    else viewport.scrollTo({ top: destination, behavior: "smooth" });
+    reportScrolling();
   };
   const moveDrag = (pointer: PointerEvent) => {
     if (!viewport || !drag || pointer.pointerId !== drag.pointerId) return;
@@ -954,6 +1023,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
             ref={(node) => {
               observer?.disconnect();
               observer = undefined;
+              wrapperObserver?.disconnect();
+              wrapperObserver = undefined;
               unsubscribeItems?.();
               unsubscribeItems = undefined;
               removeClickGuard?.();
@@ -979,12 +1050,18 @@ export function MorphScroll<Item extends IdentifiedItem>({
               viewport.scrollTop = state.top;
               const current = viewport;
               const report = () => {
+                reconcileEnd(current);
                 acts.resizeViewport(current.clientWidth || width, current.clientHeight || height);
                 updatePosition(current, state.visible, acts.report);
               };
               if (typeof ResizeObserver !== "undefined") {
                 observer = new ResizeObserver(report);
                 observer.observe(current);
+                const wrapper = current.querySelector<HTMLElement>(".ms-objects-wrapper");
+                if (wrapper && (stickToEnd || pendingInitialEnd)) {
+                  wrapperObserver = new ResizeObserver(report);
+                  wrapperObserver.observe(wrapper);
+                }
               }
               if (liveItems) unsubscribeItems = liveItems.subscribe(() => {
                 acts.reconcileItems();
@@ -994,6 +1071,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
             }}
             onScroll={(event) => {
               const element = event.currentTarget as HTMLDivElement;
+              if (stickToEnd) followingEnd = axisPosition(element) >= knownMax - 1;
+              if (pendingInitialEnd && axisPosition(element) > 0) pendingInitialEnd = false;
               updatePosition(element, state.visible, acts.report);
               reportScrolling();
             }}
@@ -1021,15 +1100,17 @@ export function MorphScroll<Item extends IdentifiedItem>({
                 : key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : 0;
               if (!delta) return;
               event.preventDefault();
-              stepPage(delta as -1 | 1);
+              stepPage(delta as -1 | 1, "keys");
             }}
             onWheel={(event) => {
-              if (direction !== "x" || !wheelEnabled) return;
               const wheel = event as WheelEvent;
+              if (pageMode && direction === "y" && wheel.deltaY !== 0) pendingNavigateReason = "wheel";
+              if (direction !== "x" || !wheelEnabled) return;
               if (wheel.deltaX !== 0 || wheel.deltaY === 0 || !viewport) return;
               const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
               const next = Math.max(0, Math.min(max, viewport.scrollLeft + wheel.deltaY));
               if (next === viewport.scrollLeft) return;
+              if (pageMode) pendingNavigateReason = "wheel";
               viewport.scrollLeft = next;
               wheel.preventDefault();
             }}
@@ -1123,10 +1204,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
         )}
         {pageMode && controls?.arrows && (
           <div className="ms-arrows" style={{ position: "absolute", left: direction === "x" ? "8px" : undefined, right: "8px", top: direction === "y" ? "8px" : undefined, bottom: "8px", display: "flex", flexDirection: direction === "y" ? "column" : "row", justifyContent: "space-between", pointerEvents: "none" }}>
-            <button type="button" className="ms-arrow" aria-label="Previous page" style={{ pointerEvents: "auto", width: arrowConfig?.size ? `${arrowConfig.size}px` : undefined, height: arrowConfig?.size ? `${arrowConfig.size}px` : undefined }} onClick={() => stepPage(-1)}>
+            <button type="button" className="ms-arrow" aria-label="Previous page" style={{ pointerEvents: "auto", width: arrowConfig?.size ? `${arrowConfig.size}px` : undefined, height: arrowConfig?.size ? `${arrowConfig.size}px` : undefined }} onClick={() => stepPage(-1, "arrows")}>
               {arrowConfig ? <span className="ms-arrow-icon" style={{ display: "flex", transform: direction === "x" ? "scaleX(-1)" : "rotate(-90deg)" }}>{arrowConfig.element}</span> : direction === "x" ? "‹" : "↑"}
             </button>
-            <button type="button" className="ms-arrow" aria-label="Next page" style={{ pointerEvents: "auto", width: arrowConfig?.size ? `${arrowConfig.size}px` : undefined, height: arrowConfig?.size ? `${arrowConfig.size}px` : undefined }} onClick={() => stepPage(1)}>
+            <button type="button" className="ms-arrow" aria-label="Next page" style={{ pointerEvents: "auto", width: arrowConfig?.size ? `${arrowConfig.size}px` : undefined, height: arrowConfig?.size ? `${arrowConfig.size}px` : undefined }} onClick={() => stepPage(1, "arrows")}>
               {arrowConfig ? <span className="ms-arrow-icon" style={{ display: "flex", transform: direction === "y" ? "rotate(90deg)" : undefined }}>{arrowConfig.element}</span> : direction === "x" ? "›" : "↓"}
             </button>
           </div>
@@ -1139,7 +1220,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
                 className="ms-slider-element"
                 aria-label={`Go to page ${index + 1}`}
                 aria-current={$.activePage.map((active) => active === index ? "page" : undefined)}
-                onClick={() => goToPage(index)}
+                onClick={() => goToPage(index, "bar")}
               >
                 {marker}
               </button>

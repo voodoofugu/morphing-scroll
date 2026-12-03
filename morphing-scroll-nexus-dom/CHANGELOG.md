@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Open at `initialPosition="end"` after content becomes scrollable, and keep
+  growing one-axis content at the end with `stickToEnd` until the reader leaves it.
+- Report one-axis page turns through `onNavigate`, including the control reason
+  and settled free scrolling.
+
 ## 0.1.0
 
 - Add fixed-size vertical and horizontal scrolling through `nexus-dom`.

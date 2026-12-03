@@ -1,12 +1,17 @@
 import { createApp } from "nexus-dom";
-import { MorphScroll } from "../../src/index.js";
+import { MorphScroll, type MorphScrollHandle } from "../../src/index.js";
+
+const scroll = { current: null as MorphScrollHandle | null };
+Object.assign(window, { pageModelScroll: scroll });
 
 createApp(
   <>
     <output id="metrics">0</output>
     <output id="clicks">0</output>
+    <output id="navigation" />
     <div id="frame" style={{ width: "300px", height: "120px" }}>
       <MorphScroll
+        ref={scroll}
         size="auto"
         direction="x"
         mode="slider"
@@ -18,6 +23,10 @@ createApp(
         onScrollPosition={(_left, _top, max) => {
           const output = document.querySelector("#metrics");
           if (output) output.textContent = String(max.x);
+        }}
+        onNavigate={(event) => {
+          const output = document.querySelector("#navigation");
+          if (output) output.textContent += `${event.reason}:${event.axis}:${event.from}->${event.to};`;
         }}
       >
         {[1, 2, 3].map((number) => (

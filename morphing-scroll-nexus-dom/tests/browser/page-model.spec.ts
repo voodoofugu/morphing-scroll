@@ -40,6 +40,7 @@ test("mouse drag advances a page without turning a button drag into a click", as
   await page.mouse.up();
   await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBe(210);
   await expect(page.locator("#clicks")).toHaveText("1");
+  await expect(page.locator("#navigation")).toHaveText("scroll:x:0->1;");
   await expect(viewport).toHaveCSS("scroll-snap-type", "x mandatory");
 });
 
@@ -76,4 +77,58 @@ test("steps through centered vertical object pages with buttons and keys", async
   await frame.locator(".ms-viewport").focus();
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => alignment(2)).toBeCloseTo(0, 0);
+});
+
+test("reports requested page turns once, with their control reason", async ({ page }) => {
+  await page.goto("./page-model.html");
+  const frame = page.locator("#frame");
+  const navigation = page.locator("#navigation");
+  await expect.poll(() => frame.locator(".ms-viewport").evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
+  await expect(navigation).toHaveText("");
+
+  await frame.getByRole("button", { name: "Next page" }).click();
+  await expect(navigation).toHaveText("arrows:x:0->1;");
+  await expect.poll(() => frame.locator(".ms-viewport").evaluate((element) => element.scrollLeft)).toBe(210);
+  await page.waitForTimeout(150);
+  await expect(navigation).toHaveText("arrows:x:0->1;");
+
+  await frame.getByRole("button", { name: "Go to page 3" }).click();
+  await expect(navigation).toHaveText("arrows:x:0->1;bar:x:1->2;");
+});
+
+test("reports a page reached by free scrolling after it settles", async ({ page }) => {
+  await page.goto("./page-model.html");
+  const viewport = page.locator("#frame .ms-viewport");
+  const navigation = page.locator("#navigation");
+  await expect.poll(() => viewport.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
+  await viewport.evaluate((element) => { element.scrollLeft = 210; });
+  await expect(navigation).toHaveText("scroll:x:0->1;");
+});
+
+test("counts a burst of arrow commands before smooth scrolling finishes", async ({ page }) => {
+  await page.goto("./page-model.html");
+  const frame = page.locator("#frame");
+  const navigation = page.locator("#navigation");
+  await expect.poll(() => frame.locator(".ms-viewport").evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
+  await frame.getByRole("button", { name: "Next page" }).evaluate((button) => {
+    (button as HTMLButtonElement).click();
+    (button as HTMLButtonElement).click();
+  });
+  await expect(navigation).toHaveText("arrows:x:0->1;arrows:x:1->2;");
+  await expect.poll(() => frame.locator(".ms-viewport").evaluate((element) => element.scrollLeft)).toBe(420);
+});
+
+test("passes command reasons through settled slider navigation", async ({ page }) => {
+  await page.goto("./page-model.html");
+  const viewport = page.locator("#frame .ms-viewport");
+  const navigation = page.locator("#navigation");
+  await expect.poll(() => viewport.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
+
+  await page.evaluate(() => (window as any).pageModelScroll.current.scrollToObject(2, { duration: 0, reason: "gamepad" }));
+  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBe(210);
+  await expect(navigation).toHaveText("gamepad:x:0->1;");
+
+  await page.evaluate(() => (window as any).pageModelScroll.current.pan({ x: 210 }, { duration: 0, reason: "controller" }));
+  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBe(420);
+  await expect(navigation).toHaveText("gamepad:x:0->1;controller:x:1->2;");
 });
