@@ -5,6 +5,7 @@ const grid = { current: null as MorphScrollHandle | null };
 const column = { current: null as MorphScrollHandle | null };
 const columnOrder = { current: null as MorphScrollHandle | null };
 const virtual = { current: null as MorphScrollHandle | null };
+const right = { current: null as MorphScrollHandle | null };
 const positions: [number, number][] = [];
 const hybridRender = new URLSearchParams(location.search).has("lazy") ? "lazy" : "virtual";
 createApp(<>
@@ -25,5 +26,9 @@ createApp(<>
     objects={{ size: [80, 60], gap: 10, lines: 3 }} render={hybridRender}>
     {Array.from({ length: 12 }, (_, index) => <div key={`virtual-${index + 1}`}>Virtual {index + 1}</div>)}
   </MorphScroll></div>
+  <div id="right"><MorphScroll ref={right} direction="hybrid" fromRight size={[180, 120]}
+    objects={{ size: [80, 60], gap: 10, lines: 3 }} render="virtual">
+    {Array.from({ length: 12 }, (_, index) => <div key={`right-${index + 1}`}>Right {index + 1}</div>)}
+  </MorphScroll></div>
 </>, "#app");
-Object.assign(window, { hybridGrid: grid, hybridColumn: column, hybridColumnOrder: columnOrder, hybridVirtual: virtual, hybridPositions: positions });
+Object.assign(window, { hybridGrid: grid, hybridColumn: column, hybridColumnOrder: columnOrder, hybridVirtual: virtual, hybridRight: right, hybridPositions: positions });

@@ -157,13 +157,13 @@ export function MorphScroll<Item extends IdentifiedItem>({
     ? { wheel: controlInput.includes("wheel"), drag: controlInput.includes("drag"),
         keys: controlInput.includes("keys"), arrows: controlInput.includes("arrows") }
     : controlInput ?? {};
-  if (direction === "hybrid" && (mode !== "scroll" || fromRight || liveItems ||
+  if (direction === "hybrid" && (mode !== "scroll" || liveItems ||
       wrapper || edge || trackVisibility || stickToEnd || objects?.empty || controls.bar || controls.arrows ||
       typeof controls.wheel === "object" ||
       size === "auto" || (Array.isArray(initialPosition) ? initialPosition.includes("end") : initialPosition === "end") ||
       typeof objects?.size !== "number" &&
         (!Array.isArray(objects?.size) || objects.size.some((value) => typeof value !== "number")))) {
-    throw new Error('MorphScroll hybrid currently requires fixed-size static objects in scroll mode without right origin, overlays, or configured wheel direction.');
+    throw new Error('MorphScroll hybrid currently requires fixed-size static objects in scroll mode without overlays or configured wheel direction.');
   }
   const wheelEnabled = controls.wheel === undefined ? mode === "scroll" : Boolean(controls.wheel);
   const keysEnabled = controlInput === undefined || Boolean(controls.keys);
@@ -200,7 +200,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     throw new Error("MorphScroll renderItem is required when items is provided.");
   }
   const autoSize = size === "auto";
-  const reverseX = fromRight && direction === "x";
+  const reverseX = fromRight && direction !== "y";
   const [width, height] = autoSize ? [0, 0] : pair(size);
   const requestedObjectSize = objects?.size ?? (viewportPages
     ? ["full", "full"] as const
@@ -510,7 +510,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     const count = list ? activeLiveIds.length : activeIndices.length;
     let indices: number[];
     if (windowed && direction === "hybrid") {
-      const x = viewport?.scrollLeft ?? (initialX as number);
+      const x = viewport ? reverseX ? Math.max(0, viewport.scrollWidth - viewport.clientWidth) - viewport.scrollLeft : viewport.scrollLeft : initialX as number;
       const extentX = viewport?.clientWidth || width;
       indices = [];
       uniform.boxes.forEach((box, index) => {
@@ -640,10 +640,12 @@ export function MorphScroll<Item extends IdentifiedItem>({
         if (typeof requestAnimationFrame === "function") {
           cancelAnimationFrame(pageFrame);
           pageFrame = requestAnimationFrame(() => {
-            if (!viewport || !pageModel) return;
-            const target = pageModel.targetAt(active);
-            setAxisPosition(viewport, target);
-            updatePosition(viewport, get("visible"), reportPosition);
+            pageFrame = requestAnimationFrame(() => {
+              if (!viewport || !pageModel) return;
+              const target = pageModel.targetAt(active);
+              setAxisPosition(viewport, target);
+              updatePosition(viewport, get("visible"), reportPosition);
+            });
           });
         }
       };
@@ -755,7 +757,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     else element.scrollTop = value;
   };
   const reconcileEnd = (element: HTMLDivElement) => {
-    const max = axisMax(element);
+    const max = reverseX ? xMax(element) : axisMax(element);
     if (reverseX && max !== knownMax) writeX(element, lastLogicalX);
     if (followingEnd || pendingInitialEnd && max > 0) {
       setAxisPosition(element, max);
@@ -1600,7 +1602,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
             onScroll={(event) => {
               const element = event.currentTarget as HTMLDivElement;
               if (pageMode) acts.resizeViewport(element.clientWidth, element.clientHeight);
-              if (reverseX && axisMax(element) !== knownMax) reconcileEnd(element);
+              if (reverseX && xMax(element) !== knownMax) reconcileEnd(element);
               if (stickToEnd) followingEnd = axisPosition(element) >= knownMax - 1;
               if (pendingInitialEnd && axisPosition(element) > 0) pendingInitialEnd = false;
               reportScrolling();

@@ -62,7 +62,7 @@ It is not a drop-in replacement for the React component.
    Mixed-size grids still need parity work.
    A fixed-size static grid can now use `direction="hybrid"` in scroll mode.
    `objects.lines` fixes its column or row count, and virtual windows follow
-   both axes. Hybrid sliders, live items, right origin, and overlays still need
+   both axes, including a right origin. Hybrid sliders, live items, and overlays still need
    parity work.
    `render={{ mode: "virtual", deferLoadOnScroll: true }}` now holds new
    content until scrolling stops; `fallback` or `{ loading }` supplies its

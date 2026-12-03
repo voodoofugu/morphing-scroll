@@ -14,7 +14,7 @@ version or publication status.
 | First-child sizing | Static one-axis sliders work | Virtual and reactive collections |
 | Wrapper | One-axis `margin`, `minSize`, and `align` work with fixed, virtual, and page layouts | Hybrid and remaining layout combinations |
 | Viewport and object pages | One-axis page model works | Hybrid pairs and variable-size object pages |
-| Direction and origin | `x`, `y`, one-axis `fromRight`, and fixed-size static hybrid scroll grids work | Measured/live hybrid layouts, hybrid sliders and `fromRight` interactions |
+| Direction and origin | `x`, `y`, one-axis `fromRight`, and fixed-size static hybrid scroll grids with `fromRight` work | Measured/live hybrid layouts, hybrid sliders and remaining right-origin interactions |
 | Position policies | Initial pixel/end position and one-axis `stickToEnd` work | `loop`; hybrid axis pairs |
 | Render windows | Fixed-size and keyed measured one-axis windows in `virtual` and `lazy` modes, plus fixed-size static hybrid windows; `deferLoadOnScroll` holds new content until idle, with loading fallback in virtual mode; scroll windows expose list roles and ARIA positions | Further layout modes |
 | Inputs | Wheel, mouse/pen drag, and `controls.keys` pan/step/focus modes work on one axis; nested native overflow gets wheel priority and disabled wheel control leaves commands available | Touch gesture ownership, momentum, nested pointer handoff, hybrid wheel direction modes |

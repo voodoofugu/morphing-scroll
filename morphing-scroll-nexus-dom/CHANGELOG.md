@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Add fixed-size static `direction="hybrid"` scroll grids with two-axis
-  commands, drag, focus, row or column order, and virtual windows.
+  commands, drag, focus, row or column order, right origin, and virtual windows.
 - Keep the native scrollbar for `controls.bar: true` and accept a JSX node
   directly as `controls.arrows`.
 - Let nested native overflow consume the wheel until its edge, and disable

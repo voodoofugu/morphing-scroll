@@ -62,3 +62,15 @@ test("keeps visited hybrid cells mounted in lazy mode", async ({ page }) => {
   await page.evaluate(() => (window as any).hybridVirtual.current.scrollTo([80, 70], { duration: 0 }));
   await expect(rows).toHaveText(["Virtual 1", "Virtual 2", "Virtual 4", "Virtual 5", "Virtual 6", "Virtual 8", "Virtual 9"]);
 });
+
+test("starts a hybrid grid at the right and keeps virtual windows in logical x", async ({ page }) => {
+  await page.goto("./hybrid.html");
+  const root = page.locator("#right");
+  const viewport = root.locator(".ms-viewport");
+  const rows = root.locator(".ms-object-box");
+  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBe(80);
+  await expect(rows).toHaveText(["Right 1", "Right 2", "Right 4", "Right 5"]);
+  await page.evaluate(() => (window as any).hybridRight.current.scrollToObject("right-9", { duration: 0 }));
+  await expect.poll(() => viewport.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([0, 140]);
+  await expect(rows).toHaveText(["Right 8", "Right 9", "Right 11", "Right 12"]);
+});
