@@ -20,8 +20,8 @@ version or publication status.
 | Inputs | Wheel, mouse/pen drag, arrow keys work | Touch gesture ownership, momentum, nested pointer handoff, configurable keys and wheel modes |
 | Bars and arrows | Custom thumb, page markers, arrow content work | Bar window/reverse/hover settings, arrow space reservation, full slider bar drag |
 | Edges and visibility | One-axis CSS signals work | Edge content/orientation and hybrid behavior |
-| Events | Position and scrolling activity work | Overscroll, navigation, rendered-key callbacks |
-| Commands | Internal page commands work | Public `ref` handle: `scrollTo`, `scrollToObject`, `step`, `pan`, `moveFocus` |
+| Events | Position, scrolling activity, and rendered-key callbacks work | Overscroll and navigation callbacks |
+| Commands | Public `ref` handle supports `scrollTo`, `scrollToObject`, `step`, `pan`, and one-axis `moveFocus`; virtual targets and teardown are browser tested | Hybrid target pairs, geometry-based grid focus, command navigation events |
 | Drag integrations | Content and thumb drag work | `autoScrollOnDrag`, custom drag handoff |
 | Async content | None | `suspending`, `fallback`, deferred loading |
 | Trackers | Resize and intersection observers work | Match all 3.x style/measurement cases |

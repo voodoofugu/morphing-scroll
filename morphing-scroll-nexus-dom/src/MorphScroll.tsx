@@ -15,9 +15,21 @@ type ControlName = "wheel" | "drag" | "keys" | "arrows";
 type ControlsOptions = { arrows?: ArrowConfig; bar?: BarConfig; drag?: boolean; wheel?: boolean; keys?: boolean | { mode: "focus" } };
 
 type IdentifiedItem = { id: string | number };
+type ScrollTarget = null | number | "end" | [null | number | "end", null | number | "end"];
+
+export type MorphScrollHandle = {
+  scrollTo(target: ScrollTarget, options?: { duration?: number }): void;
+  scrollToObject(target: number | string, options?: { duration?: number; align?: Align; reason?: string }): void;
+  step(side: "top" | "right" | "bottom" | "left", options?: { reason?: string }): void;
+  pan(delta: { x?: number; y?: number }, options?: { duration?: number; reason?: string }): void;
+  moveFocus(side: "top" | "right" | "bottom" | "left", options?: { duration?: number; reason?: string }): void;
+};
+
+type HandleRef = ((handle: MorphScrollHandle | null) => void) | { current: MorphScrollHandle | null };
 
 type BaseProps = {
   className?: string;
+  ref?: HandleRef;
   direction?: "x" | "y";
   mode?: "scroll" | "slider" | "sliderMenu";
   pages?: "viewport" | "object" | { basis: "viewport" | "object"; align?: Align };
@@ -38,6 +50,7 @@ type BaseProps = {
     overscroll: { x: number; y: number },
   ) => void;
   onScrollingChange?: (moving: boolean) => void;
+  onRenderedKeysChange?: (keys: string[]) => void;
 };
 
 export type MorphScrollProps<Item extends IdentifiedItem = IdentifiedItem> =
@@ -86,6 +99,7 @@ const objectChildren = (children: Renderable): VNode[] => {
 /** One-axis scrolling with static JSX or keyed live objects. */
 export function MorphScroll<Item extends IdentifiedItem>({
   className,
+  ref: handleRef,
   children,
   items: liveItems,
   renderItem,
@@ -101,6 +115,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
   initialPosition = 0,
   onScrollPosition,
   onScrollingChange,
+  onRenderedKeysChange,
 }: MorphScrollProps<Item>) {
   if (size === undefined) {
     throw new Error("MorphScroll size is required.");
@@ -454,6 +469,15 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const variableObservers = new Map<string | number, ResizeObserver>();
   let scrollIdleTimer: ReturnType<typeof setTimeout> | undefined;
   let scrolling = false;
+  let lastRenderedKeys: string[] | undefined;
+  let attachedHandle = false;
+  let commandFrame = 0;
+  let focusFrame = 0;
+
+  const writeHandle = (value: MorphScrollHandle | null) => {
+    if (typeof handleRef === "function") handleRef(value);
+    else if (handleRef) handleRef.current = value;
+  };
 
   const reportScrolling = () => {
     if (!onScrollingChange) return;
@@ -506,6 +530,18 @@ export function MorphScroll<Item extends IdentifiedItem>({
       visible,
     };
     set(position);
+    if (onRenderedKeysChange) {
+      const keys = liveItems
+        ? position.visible.map(String)
+        : (windowed ? position.visible : items.map((_, index) => index)).map((value) => {
+            const item = items[Number(value)];
+            return item && "key" in item && item.key !== undefined ? String(item.key) : String(value);
+          });
+      if (!lastRenderedKeys || keys.length !== lastRenderedKeys.length || keys.some((key, index) => key !== lastRenderedKeys![index])) {
+        lastRenderedKeys = keys;
+        onRenderedKeysChange(keys);
+      }
+    }
     if (trackVisibility) {
       reportVisibility(element);
       if (typeof requestAnimationFrame === "function") {
@@ -533,6 +569,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(pageFrame);
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(visibilityFrame);
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(variableFrame);
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(commandFrame);
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(focusFrame);
+    if (attachedHandle) writeHandle(null);
   });
 
   const goToPage = (page: number) => {
@@ -546,6 +585,116 @@ export function MorphScroll<Item extends IdentifiedItem>({
     if (!viewport || !pageModel?.count) return;
     const current = direction === "x" ? viewport.scrollLeft : viewport.scrollTop;
     goToPage(pageModel.next(pageModel.pageAt(current), delta));
+  };
+  const moveTo = (left: number, top: number, duration?: number) => {
+    const element = viewport;
+    if (!element) return;
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(commandFrame);
+    if (duration === undefined) {
+      element.scrollTo({ left, top, behavior: "smooth" });
+      return;
+    }
+    if (!Number.isFinite(duration) || duration <= 0) {
+      element.scrollTo({ left, top, behavior: "instant" });
+      return;
+    }
+    const startX = element.scrollLeft;
+    const startY = element.scrollTop;
+    const start = performance.now();
+    const tick = (now: number) => {
+      if (viewport !== element) return;
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - (1 - progress) ** 3;
+      element.scrollTo({ left: startX + (left - startX) * eased, top: startY + (top - startY) * eased, behavior: "instant" });
+      if (progress < 1) commandFrame = requestAnimationFrame(tick);
+    };
+    commandFrame = requestAnimationFrame(tick);
+  };
+  const resolveTarget = (value: null | number | "end", axis: "x" | "y") => {
+    if (!viewport) return 0;
+    if (value === null) return axis === "x" ? viewport.scrollLeft : viewport.scrollTop;
+    if (value === "end") return axis === "x"
+      ? Math.max(0, viewport.scrollWidth - viewport.clientWidth)
+      : Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+    return value;
+  };
+  const handle: MorphScrollHandle = {
+    scrollTo(target, options) {
+      if (!viewport) return;
+      const [x, y] = Array.isArray(target) ? target : direction === "x" ? [target, null] : [null, target];
+      moveTo(resolveTarget(x, "x"), resolveTarget(y, "y"), options?.duration);
+    },
+    scrollToObject(target, options) {
+      if (!viewport) return;
+      let index = typeof target === "number" ? target - 1 : -1;
+      if (typeof target === "string") {
+        if (liveItems) {
+          liveList();
+          index = indexes.get(target) ?? -1;
+        } else {
+          index = items.findIndex((item) => "key" in item && item.key === target);
+        }
+        if (index < 0 && !liveItems) {
+          index = items.findIndex((item) => "props" in item && item.props?.["ms-group"] === target);
+        }
+      }
+      const count = liveItems ? liveList().length : items.length;
+      if (index < 0 || index >= count) return;
+      const axisPosition = direction === "x" ? viewport.scrollLeft : viewport.scrollTop;
+      const extent = direction === "x" ? viewport.clientWidth : viewport.clientHeight;
+      const box = viewport.querySelector<HTMLElement>(`.ms-object-box[ms-child="${index + 1}"]`);
+      const start = pageModel && objectPages && options?.align === undefined
+        ? pageModel.targetAt(index, axisPosition)
+        : variableLayout ? variableLayout.offset(index)
+        : box ? direction === "x"
+          ? box.getBoundingClientRect().left - viewport.getBoundingClientRect().left + axisPosition
+          : box.getBoundingClientRect().top - viewport.getBoundingClientRect().top + axisPosition
+        : index * step;
+      const length = variableLayout?.getSize(index) ?? (box ? direction === "x" ? box.offsetWidth : box.offsetHeight : direction === "x" ? objectWidth : objectHeight);
+      const align = options?.align ?? "start";
+      const targetPosition = pageModel && objectPages && options?.align === undefined ? start
+        : start - (align === "center" ? (extent - length) / 2 : align === "end" ? extent - length : 0);
+      moveTo(direction === "x" ? targetPosition : viewport.scrollLeft,
+        direction === "y" ? targetPosition : viewport.scrollTop, options?.duration);
+    },
+    step(side) {
+      if (!viewport || (direction === "x" ? side !== "left" && side !== "right" : side !== "top" && side !== "bottom")) return;
+      const delta = side === "right" || side === "bottom" ? 1 : -1;
+      if (pageModel) stepPage(delta);
+      else {
+        const amount = (direction === "x" ? viewport.clientWidth : viewport.clientHeight) * delta;
+        handle.pan(direction === "x" ? { x: amount } : { y: amount });
+      }
+    },
+    pan(delta, options) {
+      if (!viewport) return;
+      moveTo(viewport.scrollLeft + (delta.x ?? 0), viewport.scrollTop + (delta.y ?? 0), options?.duration);
+    },
+    moveFocus(side, options) {
+      if (!viewport || (direction === "x" ? side !== "left" && side !== "right" : side !== "top" && side !== "bottom")) return;
+      const count = liveItems ? liveList().length : items.length;
+      if (!count) return;
+      const active = document.activeElement?.closest?.(".ms-object-box");
+      const activeIndex = active && viewport.contains(active) ? Number(active.getAttribute("ms-child")) - 1 : -1;
+      const current = activeIndex >= 0 ? activeIndex : variableLayout
+        ? variableLayout.range(direction === "x" ? viewport.scrollLeft : viewport.scrollTop, 1, 0)[0]
+        : Math.max(0, Math.floor((direction === "x" ? viewport.scrollLeft : viewport.scrollTop) / Math.max(1, step)));
+      const delta = side === "right" || side === "bottom" ? 1 : -1;
+      const next = Math.max(0, Math.min(count - 1, activeIndex < 0 ? current : current + delta));
+      handle.scrollToObject(next + 1, { duration: options?.duration ?? 0 });
+      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(focusFrame);
+      const element = viewport;
+      const deadline = performance.now() + 1000;
+      const focus = () => {
+        if (viewport !== element) return;
+        const box = element.querySelector<HTMLElement>(`.ms-object-box[ms-child="${next + 1}"]`);
+        if (box) {
+          box.tabIndex = -1;
+          box.focus({ preventScroll: true });
+        } else if (performance.now() < deadline) focusFrame = requestAnimationFrame(focus);
+      };
+      focusFrame = requestAnimationFrame(focus);
+    },
   };
   const endDrag = (event: PointerEvent) => {
     if (!viewport || !drag || event.pointerId !== drag.pointerId) return;
@@ -810,7 +959,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
               removeClickGuard?.();
               removeClickGuard = undefined;
               viewport = node as HTMLDivElement | null;
-              if (!viewport) return;
+              if (!viewport) {
+                if (attachedHandle) { writeHandle(null); attachedHandle = false; }
+                return;
+              }
+              if (!attachedHandle) { writeHandle(handle); attachedHandle = true; }
               if (controls?.drag) {
                 const current = viewport;
                 const guard = (event: MouseEvent) => {

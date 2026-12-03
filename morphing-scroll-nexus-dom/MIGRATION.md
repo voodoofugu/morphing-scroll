@@ -23,6 +23,9 @@ It is not a drop-in replacement for the React component.
    reservation are still pending.
    `trackVisibility` and `edge={{ size }}` expose visibility variables for
    application CSS without imposing a default edge appearance.
+   A `ref` now exposes one-axis scroll and focus commands; use
+   `onRenderedKeysChange` to observe the objects currently mounted by a
+   virtual or lazy window.
 5. Review the [current limits](./README.md#current-limits) before moving a
    3.x use case that depends on controls, gestures, pages, or loops.
 

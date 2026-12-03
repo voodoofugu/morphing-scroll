@@ -27,6 +27,8 @@
   anchored when an earlier measured object grows.
 - Preserve measured sizes by id for keyed store lists across reorder and
   replacement in both window modes.
+- Expose a public scroll handle for pixel, object, page, pan, and focus commands,
+  plus callbacks for changes to rendered keys.
 - Port `ResizeTracker` and `IntersectionTracker`.
 - Add a standalone browser playground for local integration checks.
 - Ship ESM and CommonJS builds with declarations and a required `nexus-dom` peer.

@@ -92,6 +92,38 @@ The default object size is `["full", "auto"]` for vertical scrolling and
 `["auto", "full"]` for horizontal scrolling. Naturally sized objects use
 normal CSS flow, including reactive `items` lists.
 
+## Imperative commands
+
+Pass a callback or mutable object as `ref` to access `MorphScrollHandle`.
+The handle is set when the viewport mounts and cleared when it unmounts.
+`scrollToObject` accepts a one-based position, a static JSX key, a live item
+string ID, or the first static object with a matching `ms-group` attribute.
+It also reaches objects outside a virtual render window. `duration: 0`
+jumps immediately; a positive duration animates in milliseconds.
+
+```tsx
+import { createApp } from "nexus-dom";
+import { MorphScroll, type MorphScrollHandle } from "morphing-scroll-nexus-dom";
+
+const scroll = { current: null as MorphScrollHandle | null };
+const items = Array.from({ length: 100 }, (_, id) => ({ id, title: `Item ${id}` }));
+
+createApp(
+  <MorphScroll ref={scroll} size={[320, 240]} render="virtual"
+    objects={{ size: [320, 48] }}>
+    {items.map((item) => <article key={item.id}>{item.title}</article>)}
+  </MorphScroll>,
+  "#app",
+);
+
+scroll.current?.scrollToObject(80, { duration: 0 });
+scroll.current?.pan({ y: 120 });
+```
+
+The current one-axis implementation supports `scrollTo`, `scrollToObject`,
+`step`, `pan`, and `moveFocus`. Its focus command follows list order; grid
+geometry and navigation events remain on the parity checklist.
+
 For a horizontal slider with equal cells, `"firstChild"` measures the first
 JSX child's rendered width and height. The object page model adds the room
 needed to center the first and last cards. Arrow buttons and arrow keys while
