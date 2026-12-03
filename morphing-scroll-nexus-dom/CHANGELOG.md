@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Move focus by cell geometry in fixed grids, including virtual objects and
+  right-origin columns; keep a fully visible target in place.
 - Lay out numeric objects in responsive rows or columns, with `objects.lines`,
   `order`, and last-line `align`; keep virtual and reactive grids positioned.
 - Open at `initialPosition="end"` after content becomes scrollable, and keep

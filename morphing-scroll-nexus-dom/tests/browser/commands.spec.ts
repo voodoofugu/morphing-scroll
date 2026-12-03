@@ -15,7 +15,7 @@ test("imperative commands reach virtual objects and release the handle", async (
   await expect(page.locator('.ms-object-box[ms-child="81"]')).toBeFocused();
 
   await page.evaluate(() => (window as any).scrollHandle.current.pan({ y: 30 }, { duration: 0 }));
-  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(4030);
+  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(3980);
   await page.evaluate(() => (window as any).scrollHandle.current.scrollTo("end", { duration: 0 }));
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(4890);
   await page.evaluate(() => (window as any).scrollHandle.current.step("top", { reason: "gamepad" }));

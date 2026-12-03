@@ -44,3 +44,38 @@ test("reflows columns on resize and lays out horizontal rows", async ({ page }) 
   expect(horizontal[1][0] - horizontal[0][0]).toBe(80);
   expect(horizontal[4][1] - horizontal[0][1]).toBe(60);
 });
+
+test("moves focus to geometric neighbours in a grid", async ({ page }) => {
+  await page.goto("./grid.html");
+  const rows = page.locator("#rows");
+  const focus = async (side: string, child: number) => {
+    await page.evaluate((value) => (window as any).gridRows.current.moveFocus(value), side);
+    await expect(rows.locator(`.ms-object-box[ms-child="${child}"]`)).toBeFocused();
+  };
+  await focus("right", 1);
+  await focus("right", 2);
+  await focus("bottom", 4);
+  await focus("left", 3);
+  await focus("top", 1);
+
+  const virtual = page.locator("#virtual");
+  await page.evaluate(() => (window as any).gridVirtual.current.scrollToObject(80, { duration: 0 }));
+  await expect(virtual.locator('.ms-object-box[ms-child="80"]')).toBeVisible();
+  await virtual.locator('.ms-object-box[ms-child="80"]').evaluate((element) => { (element as HTMLElement).tabIndex = -1; (element as HTMLElement).focus(); });
+  await page.evaluate(() => (window as any).gridVirtual.current.moveFocus("bottom"));
+  await expect(virtual.locator('.ms-object-box[ms-child="81"]')).toBeFocused();
+  await page.evaluate(() => (window as any).gridVirtual.current.moveFocus("left"));
+  await expect(virtual.locator('.ms-object-box[ms-child="31"]')).toBeFocused();
+
+  const right = page.locator("#right");
+  await page.evaluate(() => (window as any).gridRight.current.moveFocus("left"));
+  await expect(right.locator('.ms-object-box[ms-child="1"]')).toBeFocused();
+  await page.evaluate(() => (window as any).gridRight.current.moveFocus("left"));
+  await expect(right.locator('.ms-object-box[ms-child="2"]')).toBeFocused();
+
+  const horizontal = page.locator("#horizontal");
+  await page.evaluate(() => (window as any).gridHorizontal.current.moveFocus("right"));
+  await expect(horizontal.locator('.ms-object-box[ms-child="1"]')).toBeFocused();
+  await page.evaluate(() => (window as any).gridHorizontal.current.moveFocus("bottom"));
+  await expect(horizontal.locator('.ms-object-box[ms-child="5"]')).toBeFocused();
+});

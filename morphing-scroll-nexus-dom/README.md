@@ -121,8 +121,8 @@ scroll.current?.pan({ y: 120 });
 ```
 
 The current one-axis implementation supports `scrollTo`, `scrollToObject`,
-`step`, `pan`, and `moveFocus`. Its focus command follows list order; grid
-geometry and navigation events remain on the parity checklist.
+`step`, `pan`, and `moveFocus`. Focus follows cell geometry in fixed grids.
+Mixed-size grid focus and some navigation events remain on the parity checklist.
 
 For a horizontal slider with equal cells, `"firstChild"` measures the first
 JSX child's rendered width and height. The object page model adds the room

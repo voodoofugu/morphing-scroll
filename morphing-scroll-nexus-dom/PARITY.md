@@ -21,7 +21,7 @@ version or publication status.
 | Bars and arrows | Custom thumb, page markers, arrow content work | Bar window/reverse/hover settings, arrow space reservation, full slider bar drag |
 | Edges and visibility | One-axis CSS signals work | Edge content/orientation and hybrid behavior |
 | Events | Position, scrolling activity, rendered-key, and one-axis page navigation callbacks work | Overscroll; navigation for all command and gesture paths |
-| Commands | Public `ref` handle supports `scrollTo`, `scrollToObject`, `step`, `pan`, and one-axis `moveFocus`; virtual targets and teardown are browser tested | Hybrid target pairs, geometry-based grid focus, command navigation events |
+| Commands | Public `ref` handle supports `scrollTo`, `scrollToObject`, `step`, `pan`, and one-axis `moveFocus`; fixed grid focus follows geometry, including virtual objects and `fromRight` | Hybrid target pairs, mixed-size focus, command navigation events |
 | Drag integrations | Content and thumb drag work | `autoScrollOnDrag`, custom drag handoff |
 | Async content | None | `suspending`, `fallback`, deferred loading |
 | Trackers | Resize and intersection observers work | Match all 3.x style/measurement cases |

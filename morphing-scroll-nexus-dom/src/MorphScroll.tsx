@@ -807,6 +807,29 @@ export function MorphScroll<Item extends IdentifiedItem>({
       : Math.max(0, viewport.scrollHeight - viewport.clientHeight);
     return value;
   };
+  const gridNeighbour = (current: number, side: "left" | "right" | "top" | "bottom") => {
+    const from = uniform.boxes[current];
+    if (!from) return -1;
+    const horizontal = side === "left" || side === "right";
+    const forward = side === "right" || side === "bottom" ? 1 : -1;
+    const x = (box: typeof from) => fromRight ? -box.left - objectWidth / 2 : box.left + objectWidth / 2;
+    const y = (box: typeof from) => box.top + objectHeight / 2;
+    let inLine = { index: -1, distance: Infinity };
+    let closest = { index: -1, score: Infinity };
+    uniform.boxes.forEach((box, index) => {
+      if (index === current) return;
+      const distance = (horizontal ? x(box) - x(from) : y(box) - y(from)) * forward;
+      if (distance <= 0) return;
+      const cross = Math.abs(horizontal ? y(box) - y(from) : x(box) - x(from));
+      const overlap = horizontal
+        ? box.top < from.bottom && box.bottom > from.top
+        : box.left < from.right && box.right > from.left;
+      if (overlap && distance < inLine.distance) inLine = { index, distance };
+      const score = distance + cross * 2;
+      if (score < closest.score) closest = { index, score };
+    });
+    return inLine.index >= 0 ? inLine.index : closest.index;
+  };
   const handle: MorphScrollHandle = {
     scrollTo(target, options) {
       if (!viewport) return;
@@ -871,17 +894,35 @@ export function MorphScroll<Item extends IdentifiedItem>({
       moveTo(readX(viewport) + (delta.x ?? 0), viewport.scrollTop + (delta.y ?? 0), options?.duration);
     },
     moveFocus(side, options) {
-      if (!viewport || (direction === "x" ? side !== "left" && side !== "right" : side !== "top" && side !== "bottom")) return;
+      if (!viewport) return;
+      if (flowLayout && (direction === "x" ? side === "top" || side === "bottom" : side === "left" || side === "right")) return;
       const count = liveItems ? liveList().length : items.length;
       if (!count) return;
       const active = document.activeElement?.closest?.(".ms-object-box");
       const activeIndex = active && viewport.contains(active) ? Number(active.getAttribute("ms-child")) - 1 : -1;
-      const current = activeIndex >= 0 ? activeIndex : variableLayout
-        ? variableLayout.range(windowPosition(axisPosition(viewport)), 1, 0)[0]
-        : Math.max(0, Math.floor(windowPosition(axisPosition(viewport)) / Math.max(1, step)));
+      const position = windowPosition(axisPosition(viewport));
+      const extent = direction === "x" ? viewport.clientWidth : viewport.clientHeight;
+      const current = activeIndex >= 0 ? activeIndex : !flowLayout
+        ? uniform.boxes.findIndex((box) => {
+          const start = direction === "x" ? box.left : box.top;
+          const end = direction === "x" ? box.right : box.bottom;
+          return end > position && start < position + extent;
+        })
+        : variableLayout
+        ? variableLayout.range(position, 1, 0)[0]
+        : Math.max(0, Math.floor(position / Math.max(1, step)));
       const delta = side === "bottom" || side === (reverseX ? "left" : "right") ? 1 : -1;
-      const next = Math.max(0, Math.min(count - 1, activeIndex < 0 ? current : current + delta));
-      handle.scrollToObject(next + 1, { duration: options?.duration ?? 0, reason: options?.reason });
+      const next = !flowLayout && activeIndex >= 0 ? gridNeighbour(current, side)
+        : Math.max(0, Math.min(count - 1, activeIndex < 0 ? current : current + delta));
+      if (next < 0) return;
+      if (!flowLayout && uniform.boxes[next]) {
+        const box = uniform.boxes[next];
+        const axis = axisPosition(viewport);
+        const start = marginBefore + (direction === "x" ? box.left : box.top);
+        const end = marginBefore + (direction === "x" ? box.right : box.bottom);
+        const target = start < axis ? start : end > axis + extent ? end - extent : axis;
+        if (target !== axis) moveTo(direction === "x" ? target : readX(viewport), direction === "y" ? target : viewport.scrollTop, options?.duration ?? 0);
+      } else handle.scrollToObject(next + 1, { duration: options?.duration ?? 0, reason: options?.reason });
       if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(focusFrame);
       const element = viewport;
       const deadline = performance.now() + 1000;
