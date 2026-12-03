@@ -158,7 +158,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
         keys: controlInput.includes("keys"), arrows: controlInput.includes("arrows") }
     : controlInput ?? {};
   if (direction === "hybrid" && (mode !== "scroll" ||
-      wrapper || edge || trackVisibility || controls.bar || controls.arrows ||
+      wrapper || edge || controls.bar || controls.arrows ||
       size === "auto" ||
       typeof objects?.size !== "number" &&
         (!Array.isArray(objects?.size) || objects.size.some((value) => typeof value !== "number")))) {
@@ -870,6 +870,23 @@ export function MorphScroll<Item extends IdentifiedItem>({
 
   const reportVisibility = (element: HTMLDivElement) => {
     const viewportRect = element.getBoundingClientRect();
+    if (direction === "hybrid") {
+      const ratio = (start: number, end: number, viewStart: number, viewEnd: number) =>
+        end <= start ? 0 : Math.max(0, Math.min(1, (Math.min(end, viewEnd) - Math.max(start, viewStart)) / (end - start)));
+      for (const box of element.querySelectorAll<HTMLElement>(".ms-object-box")) {
+        const rect = box.getBoundingClientRect();
+        const visible = Math.round(Math.min(
+          ratio(rect.left, rect.right, viewportRect.left, viewportRect.right),
+          ratio(rect.top, rect.bottom, viewportRect.top, viewportRect.bottom),
+        ) * 1000) / 1000;
+        box.style.setProperty("--ms-content-visibility", String(visible));
+        box.classList.toggle("ms-outside-left", rect.left < viewportRect.left - 1);
+        box.classList.toggle("ms-outside-right", rect.right > viewportRect.right + 1);
+        box.classList.toggle("ms-outside-top", rect.top < viewportRect.top - 1);
+        box.classList.toggle("ms-outside-bottom", rect.bottom > viewportRect.bottom + 1);
+      }
+      return;
+    }
     const viewportStart = direction === "x" ? viewportRect.left : viewportRect.top;
     const viewportEnd = direction === "x" ? viewportRect.right : viewportRect.bottom;
     for (const box of element.querySelectorAll<HTMLElement>(".ms-object-box")) {

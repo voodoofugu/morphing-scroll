@@ -104,6 +104,8 @@ viewport axes. Static children and keyed `items` can use `render="virtual"` or
 `"lazy"`; `objects.empty: "clear"` closes gaps after empty cells. A pair in
 `initialPosition` opens at either axis end, and `stickToEnd={[x, y]}` follows
 growing content independently on each axis.
+`trackVisibility` reports the lower visible fraction across x and y and marks
+each clipped side on the object box.
 
 For page content with a natural height, omit `objects` and put one JSX object
 inside a parent with a defined size:

@@ -6,6 +6,7 @@ const column = { current: null as MorphScrollHandle | null };
 const columnOrder = { current: null as MorphScrollHandle | null };
 const virtual = { current: null as MorphScrollHandle | null };
 const right = { current: null as MorphScrollHandle | null };
+const tracking = { current: null as MorphScrollHandle | null };
 const positions: [number, number][] = [];
 const hybridRender = new URLSearchParams(location.search).has("lazy") ? "lazy" : "virtual";
 const liveModel = store({
@@ -88,5 +89,9 @@ createApp(<>
     objects={{ size: [80, 60], gap: 10, lines: 3 }}>
     {Array.from({ length: 12 }, (_, index) => <div key={`combo-${index + 1}`}>Combo {index + 1}</div>)}
   </MorphScroll></div>
+  <div id="tracking"><MorphScroll ref={tracking} direction="hybrid" size={[180, 120]} trackVisibility
+    objects={{ size: [80, 60], gap: 10, lines: 3 }}>
+    {Array.from({ length: 12 }, (_, index) => <div key={`tracking-${index + 1}`}>Tracking {index + 1}</div>)}
+  </MorphScroll></div>
 </>, "#app");
-Object.assign(window, { hybridGrid: grid, hybridColumn: column, hybridColumnOrder: columnOrder, hybridVirtual: virtual, hybridRight: right, hybridLive: live, hybridPositions: positions });
+Object.assign(window, { hybridGrid: grid, hybridColumn: column, hybridColumnOrder: columnOrder, hybridVirtual: virtual, hybridRight: right, hybridLive: live, hybridTracking: tracking, hybridPositions: positions });

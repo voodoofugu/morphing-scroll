@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Report two-axis `trackVisibility` values and clipped-side classes in fixed
+  hybrid grids.
 - Prioritize horizontal wheel movement in hybrid grids with
   `controls.wheel.changeDirection`; Shift or configured key combinations switch
   axes temporarily, and an unavailable axis falls back to the other.

@@ -143,3 +143,13 @@ test("switches hybrid wheel priority with Shift and falls back to the scrollable
   await page.keyboard.up("x");
   await page.keyboard.up("Shift");
 });
+
+test("reports two-axis content visibility and clipped sides", async ({ page }) => {
+  await page.goto("./hybrid.html");
+  const first = page.locator("#tracking .ms-object-box").first();
+  await expect(first).toHaveCSS("--ms-content-visibility", "1");
+  await page.evaluate(() => (window as any).hybridTracking.current.scrollTo([40, 30], { duration: 0 }));
+  await expect(first).toHaveCSS("--ms-content-visibility", "0.5");
+  await expect(first).toHaveClass(/ms-outside-left/);
+  await expect(first).toHaveClass(/ms-outside-top/);
+});
