@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Drag a `slider` bar across page markers, reporting each crossed page through
+  `onNavigate`; support one marker element repeated for all pages.
 - Keep `controls.bar.maxItems` page markers in a moving window, retaining
   shared marker DOM and reporting hidden pages at either end. End-position
   sliders now initialize their active page consistently.

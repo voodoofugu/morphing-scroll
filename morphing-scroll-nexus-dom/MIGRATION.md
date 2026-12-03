@@ -25,6 +25,9 @@ It is not a drop-in replacement for the React component.
    `showOnHover` exposes `--ms-bar-visibility` and state classes for your CSS.
    A slider bar can limit visible page markers with `maxItems`; its marker
    window follows the active page and flags hidden pages at either end.
+   In `mode="slider"`, dragging the bar chooses pages and reports each crossed
+   page through `onNavigate`. One JSX marker is now repeated for every page;
+   an array still supplies distinct markers.
    Drag momentum and nested pointer gesture handoff are still pending.
    `trackVisibility` and `edge={{ size }}` expose visibility variables for
    application CSS without imposing a default edge appearance.

@@ -245,9 +245,6 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const barOnLeft = fromRight !== Boolean(barConfig?.reverse);
   const markerConfig = pageMode ? barConfig : undefined;
   const thumbConfig = !pageMode ? barConfig : undefined;
-  if (markerConfig && !Array.isArray(markerConfig.element)) {
-    throw new Error("MorphScroll slider markers must be an array of JSX elements.");
-  }
   if (thumbConfig && Array.isArray(thumbConfig.element)) {
     throw new Error("MorphScroll scroll bar requires one thumb element.");
   }
@@ -294,7 +291,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     throw new Error("MorphScroll wrapper requires finite margins, non-negative minimum sizes, and valid alignment values.");
   }
   const items = liveItems ? [] : objectChildren(children);
-  if (markerConfig && (markerConfig.element as readonly Renderable[]).length !== items.length) {
+  if (markerConfig && Array.isArray(markerConfig.element) && markerConfig.element.length !== items.length) {
     throw new Error("MorphScroll slider requires one marker per page.");
   }
   const markerLimit = markerConfig ? sliderWindowLimit(markerConfig.maxItems, items.length) : 0;
@@ -628,6 +625,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
   let drag: { pointerId: number; x: number; y: number; left: number; top: number; moved: boolean } | undefined;
   let dragController: AbortController | undefined;
   let thumbController: AbortController | undefined;
+  let sliderController: AbortController | undefined;
   let visibilityFrame = 0;
   let variableFrame = 0;
   let pendingAnchor = 0;
@@ -805,6 +803,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     removeClickGuard?.();
     dragController?.abort();
     thumbController?.abort();
+    sliderController?.abort();
     for (const watched of variableObservers.values()) watched.disconnect();
     variableObservers.clear();
     if (scrollIdleTimer !== undefined) clearTimeout(scrollIdleTimer);
@@ -1095,6 +1094,59 @@ export function MorphScroll<Item extends IdentifiedItem>({
       thumbHeld = false;
       scheduleBarHide();
     };
+    document.addEventListener("pointerup", finish, { signal: controller.signal });
+    document.addEventListener("pointercancel", finish, { signal: controller.signal });
+  };
+  const startSliderDrag = (event: PointerEvent) => {
+    if (mode !== "slider" || !pageModel?.count || event.button !== 0) return;
+    const slider = event.currentTarget as HTMLDivElement;
+    const markers = Array.from(slider.querySelectorAll<HTMLElement>(".ms-slider-element"));
+    if (markers.length < 2) return;
+    const horizontal = direction === "x";
+    const center = (element: HTMLElement) => {
+      const rect = element.getBoundingClientRect();
+      return horizontal ? rect.left + rect.width / 2 : rect.top + rect.height / 2;
+    };
+    const markerStep = center(markers[1]) - center(markers[0]);
+    if (!markerStep) return;
+    const pressed = (event.target as Element).closest<HTMLElement>(".ms-slider-element");
+    const slot = pressed ? markers.indexOf(pressed) : Math.max(0, Math.min(markers.length - 1,
+      Math.round(((horizontal ? event.clientX : event.clientY) - center(markers[0])) / markerStep)));
+    const firstPage = markerWindowed ? Number(markers[slot]?.getAttribute("ms-page")) : slot;
+    if (!Number.isInteger(firstPage) || firstPage < 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    sliderController?.abort();
+    const controller = new AbortController();
+    sliderController = controller;
+    slider.classList.add("ms-grabbing");
+    slider.style.cursor = "grabbing";
+    thumbHeld = true;
+    showBar();
+    const startPoint = horizontal ? event.clientX : event.clientY;
+    let lastPage = firstPage;
+    const move = (pointer: PointerEvent) => {
+      if (pointer.pointerId !== event.pointerId) return;
+      pointer.preventDefault();
+      const point = horizontal ? pointer.clientX : pointer.clientY;
+      const target = Math.max(0, Math.min(pageModel?.count ? pageModel.count - 1 : 0,
+        firstPage + Math.trunc((point - startPoint) / markerStep)));
+      if (target === lastPage) return;
+      for (let page = lastPage + Math.sign(target - lastPage); page !== target + Math.sign(target - lastPage); page += Math.sign(target - lastPage)) {
+        goToPage(page, "bar");
+      }
+      lastPage = target;
+    };
+    const finish = (pointer: PointerEvent) => {
+      if (pointer.pointerId !== event.pointerId) return;
+      slider.classList.remove("ms-grabbing");
+      slider.style.cursor = "grab";
+      thumbHeld = false;
+      scheduleBarHide();
+      controller.abort();
+      if (sliderController === controller) sliderController = undefined;
+    };
+    document.addEventListener("pointermove", move, { signal: controller.signal });
     document.addEventListener("pointerup", finish, { signal: controller.signal });
     document.addEventListener("pointercancel", finish, { signal: controller.signal });
   };
@@ -1514,23 +1566,20 @@ export function MorphScroll<Item extends IdentifiedItem>({
             transform: direction === "y" ? "translateY(-50%)" : undefined,
             display: "flex", flexDirection: direction === "y" ? "column" : reverseX ? "row-reverse" : "row",
             justifyContent: "center", gap: "8px", pointerEvents: "none",
-          }} ref={(node) => { barElement = node as HTMLDivElement | null; }}>
+            cursor: mode === "slider" ? "grab" : undefined,
+            touchAction: mode === "slider" ? "none" : undefined,
+          }} ref={(node) => { barElement = node as HTMLDivElement | null; }}
+            onPointerDown={(event) => startSliderDrag(event as PointerEvent)}>
             {$.markerPages.each((page) => {
               const index = page.get();
-              const marker = (markerConfig.element as readonly Renderable[])[index];
-              return (
-              <button
-                type="button"
-                className="ms-slider-element"
-                ms-page={markerWindowed ? index : undefined}
-                style={{ pointerEvents: "auto" }}
-                aria-label={`Go to page ${index + 1}`}
-                aria-current={$.activePage.map((active) => active === index ? "page" : undefined)}
-                onClick={() => goToPage(index, "bar")}
-              >
-                {marker}
-              </button>
-              );
+              const marker = Array.isArray(markerConfig.element) ? markerConfig.element[index] : markerConfig.element;
+              const current = $.activePage.map((active) => active === index ? "page" : undefined);
+              return mode === "sliderMenu"
+                ? <button type="button" className="ms-slider-element" ms-page={markerWindowed ? index : undefined}
+                    style={{ pointerEvents: "auto" }} aria-label={`Go to page ${index + 1}`}
+                    aria-current={current} onClick={() => goToPage(index, "bar")}>{marker}</button>
+                : <div className="ms-slider-element" ms-page={markerWindowed ? index : undefined}
+                    style={{ pointerEvents: "auto" }} aria-current={current}>{marker}</div>;
             })}
           </div>
         )}

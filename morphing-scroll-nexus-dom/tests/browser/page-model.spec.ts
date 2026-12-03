@@ -1,5 +1,17 @@
 import { expect, test } from "@playwright/test";
 
+const dragMarker = async (page: import("@playwright/test").Page, frame: import("@playwright/test").Locator, from: number, to: number) => {
+  const markers = frame.locator(".ms-slider-element");
+  const first = await markers.nth(from).boundingBox();
+  const last = await markers.nth(to).boundingBox();
+  expect(first).not.toBeNull();
+  expect(last).not.toBeNull();
+  await page.mouse.move(first!.x + first!.width / 2, first!.y + first!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(last!.x + last!.width / 2, last!.y + last!.height / 2, { steps: 8 });
+  await page.mouse.up();
+};
+
 test("keeps the last start-aligned object page reachable after viewport growth", async ({ page }) => {
   await page.goto("./page-model.html");
   const frame = page.locator("#frame");
@@ -44,7 +56,7 @@ test("mouse drag advances a page without turning a button drag into a click", as
   await expect(viewport).toHaveCSS("scroll-snap-type", "x mandatory");
 });
 
-test("object slider markers select the shared page stops", async ({ page }) => {
+test("object slider marker drag selects the shared page stops", async ({ page }) => {
   await page.goto("./page-model.html");
   const frame = page.locator("#frame");
   const viewport = frame.locator(".ms-viewport");
@@ -53,9 +65,9 @@ test("object slider markers select the shared page stops", async ({ page }) => {
   await expect(frame.locator(".ms-object-box").first()).toHaveCSS("--ms-content-visibility", "1");
   await viewport.dispatchEvent("wheel", { deltaY: 120, deltaX: 0 });
   await expect(viewport).toHaveJSProperty("scrollLeft", 0);
-  await frame.getByRole("button", { name: "Go to page 3" }).click();
+  await dragMarker(page, frame, 0, 2);
   await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBe(420);
-  await expect(frame.getByRole("button", { name: "Go to page 3" })).toHaveAttribute("aria-current", "page");
+  await expect(frame.locator(".ms-slider-element").nth(2)).toHaveAttribute("aria-current", "page");
   await expect(frame.locator(".ms-edge.ms-left")).toHaveCSS("--ms-edge-visibility", "1");
   await expect(frame.locator(".ms-edge.ms-right")).toHaveCSS("--ms-edge-visibility", "0");
   await expect(frame.locator(".ms-object-box").first()).toHaveCSS("--ms-content-visibility", "0");
@@ -92,7 +104,7 @@ test("reports requested page turns once, with their control reason", async ({ pa
   await page.waitForTimeout(150);
   await expect(navigation).toHaveText("arrows:x:0->1;");
 
-  await frame.getByRole("button", { name: "Go to page 3" }).click();
+  await dragMarker(page, frame, 1, 2);
   await expect(navigation).toHaveText("arrows:x:0->1;bar:x:1->2;");
 });
 
