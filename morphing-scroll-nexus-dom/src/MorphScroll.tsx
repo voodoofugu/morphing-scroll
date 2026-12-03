@@ -1729,7 +1729,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
                 const preferred = flipsWheel(wheel) ? "y" : "x";
                 const axis = (preferred === "x" ? xMax(viewport) : viewport.scrollHeight - viewport.clientHeight) > 0
                   ? preferred : preferred === "x" ? "y" : "x";
-                const delta = wheel.deltaY || wheel.deltaX;
+                const rawDelta = axis === "x" ? wheel.deltaX || wheel.deltaY : wheel.deltaY || wheel.deltaX;
+                const scale = wheel.deltaMode === WheelEvent.DOM_DELTA_LINE ? 40
+                  : wheel.deltaMode === WheelEvent.DOM_DELTA_PAGE ? axis === "x" ? viewport.clientWidth : viewport.clientHeight : 1;
+                const delta = rawDelta * scale;
                 if (axis === "x") {
                   const previous = readX(viewport);
                   const next = Math.max(0, Math.min(xMax(viewport), previous + delta));

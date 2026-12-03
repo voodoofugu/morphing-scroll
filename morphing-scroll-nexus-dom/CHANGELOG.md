@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use the matching diagonal wheel channel in hybrid direction switching and
+  normalize line and page deltas to pixels.
 - Keep both native scrollbars for `controls.bar: true` in fixed hybrid grids.
 - Apply wrapper margins, minimum size, and alignment in fixed hybrid grids,
   including right-origin virtual windows and object commands.

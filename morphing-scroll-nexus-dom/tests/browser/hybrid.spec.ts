@@ -209,3 +209,13 @@ test("keeps both native scrollbar axes with bar true", async ({ page }) => {
   await viewport.evaluate((element) => { element.scrollLeft = 80; element.scrollTop = 150; });
   await expect.poll(() => viewport.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([80, 150]);
 });
+
+test("uses the matching diagonal wheel channel and normalizes line deltas", async ({ page }) => {
+  await page.goto("./hybrid.html");
+  const viewport = page.locator("#wheel-grid .ms-viewport");
+  await viewport.hover();
+  await page.mouse.wheel(30, 60);
+  await expect.poll(() => viewport.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([30, 0]);
+  await viewport.dispatchEvent("wheel", { deltaX: 0, deltaY: 1, deltaMode: 1 });
+  await expect.poll(() => viewport.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([70, 0]);
+});
