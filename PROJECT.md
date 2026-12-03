@@ -2,6 +2,16 @@
 
 ## nexus-dom renderer
 
+The React `morphing-scroll` implementation stays unchanged during this port.
+Adapt its existing mechanics in `morphing-scroll-nexus-dom`; do not recreate
+features independently or make a new framework a prerequisite. Keep reactive
+render state in the component store and commit related derived values together.
+Keep DOM nodes, observers, timers, and animation handles in owned runtime refs
+with cleanup. Reuse the existing scroll helpers directly where their contracts
+fit. The `resume-page-nexus-dom` experiment is a reference for Nexus store and
+lifecycle patterns, not a prerequisite host migration. Any proposed general
+framework API needs evidence from repeated integration needs later.
+
 The new renderer is being developed as the separate
 `morphing-scroll-nexus-dom` package in the directory of the same name.
 Keeping it in this repository lets both packages share scroll mechanics

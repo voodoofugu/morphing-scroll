@@ -173,13 +173,12 @@ export function MorphScroll<Item extends IdentifiedItem>({
     (wheelConfig.changeDirectionBtn === undefined ? ["ShiftLeft", "ShiftRight"]
       : Array.isArray(wheelConfig.changeDirectionBtn) ? wheelConfig.changeDirectionBtn : [wheelConfig.changeDirectionBtn])
       .map((entry) => entry.split("+").map((code) => code.trim()).filter(Boolean)).filter((combo) => combo.length > 0) : [];
-  const heldWheelKeys = new Set<string>();
-  const flipsWheel = (event: WheelEvent) => flipCombos.some((combo) => combo.every((code) => {
+  const flipsWheel = (event: WheelEvent, heldKeys: ReadonlySet<string>) => flipCombos.some((combo) => combo.every((code) => {
     if (code === "ShiftLeft" || code === "ShiftRight") return event.shiftKey;
     if (code === "ControlLeft" || code === "ControlRight") return event.ctrlKey;
     if (code === "AltLeft" || code === "AltRight") return event.altKey;
     if (code === "MetaLeft" || code === "MetaRight") return event.metaKey;
-    return heldWheelKeys.has(code);
+    return heldKeys.has(code);
   }));
   const keysEnabled = controlInput === undefined || Boolean(controls.keys);
   const keysConfig = typeof controls.keys === "object" ? controls.keys : undefined;
@@ -580,6 +579,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
       visible: visibleAt(windowPosition(initialAxis === "end" ? 0 : initialAxis), direction === "x" ? width : height) as readonly (string | number)[],
       deferVersion: 0,
     },
+    refs: {
+      heldWheelKeys: new Set<string>(),
+      lastWheelHandledAt: -Infinity,
+    },
     acts: ({ get, set }) => {
       clearEmptyObject = (id) => {
         if (cleared.has(id)) return;
@@ -610,42 +613,44 @@ export function MorphScroll<Item extends IdentifiedItem>({
         updatePosition(viewport, get("visible"), reportPosition);
         set({ deferVersion: get("deferVersion") + 1 });
       };
-      const setActivePage = (active: number) => {
+      const activePagePatch = (active: number) => {
         const previous = get("activePage");
-        if (active === previous) return;
+        if (active === previous) return {};
         if (markerConfig && markerWindowed) {
           const start = shiftSliderWindow({
             active, previous, start: get("markerWindowStart"), total: items.length,
             limit: markerLimit, loop: false,
           });
-          set({ activePage: active, markerWindowStart: start,
-            markerPages: sliderWindowPages(start, items.length, markerLimit, false) });
-        } else set({ activePage: active });
+          return { activePage: active, markerWindowStart: start,
+            markerPages: sliderWindowPages(start, items.length, markerLimit, false) };
+        }
+        return { activePage: active };
       };
       const reportPosition = (position: { left: number; top: number; maxX: number; maxY: number; visible: readonly (string | number)[] }) => {
-        set(position);
-        if (thumbConfig) {
-          const next = { position: direction === "x" ? position.left : position.top,
-            max: direction === "x" ? position.maxX : position.maxY,
-            viewport: direction === "x" ? viewport?.clientWidth ?? 0 : viewport?.clientHeight ?? 0 };
-          const previous = get("barMetrics");
-          if (next.position !== previous.position || next.max !== previous.max || next.viewport !== previous.viewport) {
-            set({ barMetrics: next });
-          }
-        }
-        if (edge) {
-          const axisPosition = direction === "x" ? position.left : position.top;
-          const axisMax = direction === "x" ? position.maxX : position.maxY;
-          const next = { before: axisPosition > 0.5, after: axisPosition < axisMax - 0.5,
-            xBefore: position.left > 0.5, xAfter: position.left < position.maxX - 0.5,
-            yBefore: position.top > 0.5, yAfter: position.top < position.maxY - 0.5 };
-          const previous = get("edges");
-          if (Object.keys(next).some((key) => next[key as keyof typeof next] !== previous[key as keyof typeof previous])) set({ edges: next });
-        }
-        if (pageModel) {
-          const active = pageModel.pageAt(direction === "x" ? position.left : position.top);
-          setActivePage(active);
-        }
+        const barMetrics = thumbConfig
+          ? { position: direction === "x" ? position.left : position.top,
+              max: direction === "x" ? position.maxX : position.maxY,
+              viewport: direction === "x" ? viewport?.clientWidth ?? 0 : viewport?.clientHeight ?? 0 }
+          : undefined;
+        const previousBar = get("barMetrics");
+        const nextBar = barMetrics && (barMetrics.position !== previousBar.position ||
+          barMetrics.max !== previousBar.max || barMetrics.viewport !== previousBar.viewport)
+          ? { barMetrics } : {};
+        const edgeState = edge ? {
+          before: (direction === "x" ? position.left : position.top) > 0.5,
+          after: (direction === "x" ? position.left : position.top) <
+            (direction === "x" ? position.maxX : position.maxY) - 0.5,
+          xBefore: position.left > 0.5, xAfter: position.left < position.maxX - 0.5,
+          yBefore: position.top > 0.5, yAfter: position.top < position.maxY - 0.5,
+        } : undefined;
+        const previousEdges = get("edges");
+        const nextEdges = edgeState && (
+          edgeState.before !== previousEdges.before || edgeState.after !== previousEdges.after ||
+          edgeState.xBefore !== previousEdges.xBefore || edgeState.xAfter !== previousEdges.xAfter ||
+          edgeState.yBefore !== previousEdges.yBefore || edgeState.yAfter !== previousEdges.yAfter
+        ) ? { edges: edgeState } : {};
+        const page = pageModel ? activePagePatch(pageModel.pageAt(direction === "x" ? position.left : position.top)) : {};
+        set({ ...position, ...nextBar, ...nextEdges, ...page });
       };
       const recalculate = (measuredWidth: number, measuredHeight: number, viewportWidth: number, viewportHeight: number) => {
         const layout = calculatePages(measuredWidth, measuredHeight, viewportWidth, viewportHeight);
@@ -655,8 +660,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
           (initialAxis === "end" || stickAxis ? Math.max(0, layout.model.count - 1) : layout.model.pageAt(initialAxis));
         pageModel = layout.model;
         navigatedPage = active;
-        set({ insets: layout.inset });
-        setActivePage(active);
+        set({ insets: layout.inset, ...activePagePatch(active) });
         if (typeof requestAnimationFrame === "function") {
           cancelAnimationFrame(pageFrame);
           pageFrame = requestAnimationFrame(() => {
@@ -755,7 +759,6 @@ export function MorphScroll<Item extends IdentifiedItem>({
   let navigatedPage: number | null = null;
   let pendingNavigateReason: string | null = null;
   let lastRenderedKeys: string[] | undefined;
-  let lastWheelHandledAt = -Infinity;
   let attachedHandle = false;
   let commandFrame = 0;
   let focusFrame = 0;
@@ -1587,7 +1590,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
   };
 
   const View = component(
-    ({ $, acts, state }) => (
+    ({ $, acts, state, refs }) => (
       <div morph-scroll="" className={className} style={{ position: "relative", width: autoSize ? "100%" : `${width}px`, height: autoSize ? "100%" : `${height}px` }}>
         <div className="ms-content" style={{
           position: "relative",
@@ -1700,7 +1703,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
               if (drag) event.preventDefault();
             }}
             onKeyDown={(event) => {
-              heldWheelKeys.add((event as KeyboardEvent).code);
+              refs.heldWheelKeys.current.add((event as KeyboardEvent).code);
               if (!keysEnabled || !viewport) return;
               const key = (event as KeyboardEvent).key;
               const side = key === "ArrowRight" ? "right" : key === "ArrowLeft" ? "left"
@@ -1720,21 +1723,21 @@ export function MorphScroll<Item extends IdentifiedItem>({
                 handle.pan(direction === "x" || direction === "hybrid" && (side === "left" || side === "right") ? { x: delta } : { y: delta }, { duration: 0, reason: "keys" });
               }
             }}
-            onKeyUp={(event) => { heldWheelKeys.delete((event as KeyboardEvent).code); }}
-            onBlur={() => { heldWheelKeys.clear(); }}
+            onKeyUp={(event) => { refs.heldWheelKeys.current.delete((event as KeyboardEvent).code); }}
+            onBlur={() => { refs.heldWheelKeys.current.clear(); }}
             onWheel={(event) => {
               const wheel = event as WheelEvent;
               const claimWheel = (moved: boolean) => {
                 const now = performance.now();
-                if (!moved && now - lastWheelHandledAt > 200) return;
-                lastWheelHandledAt = now;
+                if (!moved && now - refs.lastWheelHandledAt.current > 200) return;
+                refs.lastWheelHandledAt.current = now;
                 wheel.preventDefault();
                 wheel.stopPropagation();
               };
               if (pageMode && direction === "y" && wheel.deltaY !== 0) pendingNavigateReason = "wheel";
               if (direction === "hybrid" && wheelEnabled && wheelConfig?.changeDirection && viewport) {
                 if (nativeWheelHasPriority(wheel, viewport)) return;
-                const preferred = flipsWheel(wheel) ? "y" : "x";
+                const preferred = flipsWheel(wheel, refs.heldWheelKeys.current) ? "y" : "x";
                 const axis = (preferred === "x" ? xMax(viewport) : viewport.scrollHeight - viewport.clientHeight) > 0
                   ? preferred : preferred === "x" ? "y" : "x";
                 const rawDelta = axis === "x" ? wheel.deltaX || wheel.deltaY : wheel.deltaY || wheel.deltaX;
