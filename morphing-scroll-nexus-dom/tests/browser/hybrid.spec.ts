@@ -153,3 +153,23 @@ test("reports two-axis content visibility and clipped sides", async ({ page }) =
   await expect(first).toHaveClass(/ms-outside-left/);
   await expect(first).toHaveClass(/ms-outside-top/);
 });
+
+test("renders four independent hybrid edges including right-origin sides", async ({ page }) => {
+  await page.goto("./hybrid.html");
+  const root = page.locator("#tracking");
+  await expect(root.locator(".ms-edge")).toHaveCount(4);
+  await expect(root.locator(".ms-edge-inner span")).toHaveCount(4);
+  await expect(root.locator(".ms-left")).toHaveClass(/ms-disabled/);
+  await expect(root.locator(".ms-top")).toHaveClass(/ms-disabled/);
+  await expect(root.locator(".ms-right")).toHaveCSS("--ms-edge-visibility", "1");
+  await expect(root.locator(".ms-bottom")).toHaveCSS("--ms-edge-visibility", "1");
+  await page.evaluate(() => (window as any).hybridTracking.current.scrollTo([80, 150], { duration: 0 }));
+  await expect(root.locator(".ms-left")).toHaveCSS("--ms-edge-visibility", "1");
+  await expect(root.locator(".ms-top")).toHaveCSS("--ms-edge-visibility", "1");
+  await expect(root.locator(".ms-right")).toHaveClass(/ms-disabled/);
+  await expect(root.locator(".ms-bottom")).toHaveClass(/ms-disabled/);
+  const reversed = page.locator("#right");
+  await expect(reversed.locator(".ms-edge")).toHaveCount(4);
+  await expect(reversed.locator(".ms-right")).toHaveClass(/ms-disabled/);
+  await expect(reversed.locator(".ms-left")).toHaveCSS("--ms-edge-visibility", "1");
+});

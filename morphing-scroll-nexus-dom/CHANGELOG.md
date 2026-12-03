@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Render four independently enabled edges on fixed hybrid grids, including
+  right-origin x sides.
 - Report two-axis `trackVisibility` values and clipped-side classes in fixed
   hybrid grids.
 - Prioritize horizontal wheel movement in hybrid grids with

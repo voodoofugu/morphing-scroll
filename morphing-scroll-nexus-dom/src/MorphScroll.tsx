@@ -158,7 +158,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
         keys: controlInput.includes("keys"), arrows: controlInput.includes("arrows") }
     : controlInput ?? {};
   if (direction === "hybrid" && (mode !== "scroll" ||
-      wrapper || edge || controls.bar || controls.arrows ||
+      wrapper || controls.bar || controls.arrows ||
       size === "auto" ||
       typeof objects?.size !== "number" &&
         (!Array.isArray(objects?.size) || objects.size.some((value) => typeof value !== "number")))) {
@@ -570,7 +570,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
       maxY: 0,
       metrics: { firstWidth: 0, firstHeight: 0, viewportWidth: 0, viewportHeight: 0 } as Metrics,
       barMetrics: { position: 0, max: 0, viewport: 0 } as BarMetrics,
-      edges: { before: false, after: false },
+      edges: { before: false, after: false, xBefore: false, xAfter: false, yBefore: false, yAfter: false },
       layoutVersion: 0,
       insets: [0, 0] as Vec2,
       activePage: 0,
@@ -635,9 +635,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
         if (edge) {
           const axisPosition = direction === "x" ? position.left : position.top;
           const axisMax = direction === "x" ? position.maxX : position.maxY;
-          const next = { before: axisPosition > 0.5, after: axisPosition < axisMax - 0.5 };
+          const next = { before: axisPosition > 0.5, after: axisPosition < axisMax - 0.5,
+            xBefore: position.left > 0.5, xAfter: position.left < position.maxX - 0.5,
+            yBefore: position.top > 0.5, yAfter: position.top < position.maxY - 0.5 };
           const previous = get("edges");
-          if (next.before !== previous.before || next.after !== previous.after) set({ edges: next });
+          if (Object.keys(next).some((key) => next[key as keyof typeof next] !== previous[key as keyof typeof previous])) set({ edges: next });
         }
         if (pageModel) {
           const active = pageModel.pageAt(direction === "x" ? position.left : position.top);
@@ -1831,8 +1833,15 @@ export function MorphScroll<Item extends IdentifiedItem>({
           )}
         </div>
         {edge && <>
-          {drawEdge(direction === "x" ? reverseX ? "right" : "left" : "top", $.edges.map(({ before }) => before))}
-          {drawEdge(direction === "x" ? reverseX ? "left" : "right" : "bottom", $.edges.map(({ after }) => after))}
+          {direction === "hybrid" ? <>
+            {drawEdge(reverseX ? "right" : "left", $.edges.map(({ xBefore }) => xBefore))}
+            {drawEdge(reverseX ? "left" : "right", $.edges.map(({ xAfter }) => xAfter))}
+            {drawEdge("top", $.edges.map(({ yBefore }) => yBefore))}
+            {drawEdge("bottom", $.edges.map(({ yAfter }) => yAfter))}
+          </> : <>
+            {drawEdge(direction === "x" ? reverseX ? "right" : "left" : "top", $.edges.map(({ before }) => before))}
+            {drawEdge(direction === "x" ? reverseX ? "left" : "right" : "bottom", $.edges.map(({ after }) => after))}
+          </>}
         </>}
         {pageMode && controls?.arrows && (
           <div className="ms-arrows" style={{ position: "absolute", left: reservedArrowSize ? "0" : direction === "x" ? "8px" : undefined, right: reservedArrowSize ? "0" : "8px", top: reservedArrowSize ? "0" : direction === "y" ? "8px" : undefined, bottom: reservedArrowSize ? "0" : "8px", display: "flex", flexDirection: direction === "y" ? "column" : reverseX ? "row-reverse" : "row", justifyContent: "space-between", pointerEvents: "none" }}>

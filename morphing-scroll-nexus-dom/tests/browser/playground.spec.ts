@@ -97,6 +97,9 @@ test("the standalone nexus-dom playground runs its public examples", async ({ pa
   expect(await menuFrame.locator(".ms-object-box").first().evaluate((element) => element.clientWidth)).toBe(
     await menuViewport.evaluate((element) => element.clientWidth),
   );
+  await menuFrame.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
   await menuViewport.focus();
   await page.keyboard.press("ArrowLeft");
   await expect.poll(() => menuAlignment(1)).toBeCloseTo(0, 0);

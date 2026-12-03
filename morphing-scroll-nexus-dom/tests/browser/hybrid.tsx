@@ -63,7 +63,7 @@ createApp(<>
     {Array.from({ length: 12 }, (_, index) => <div key={`virtual-${index + 1}`}>Virtual {index + 1}</div>)}
   </MorphScroll></div>
   <div id="right"><MorphScroll ref={right} direction="hybrid" fromRight size={[180, 120]}
-    objects={{ size: [80, 60], gap: 10, lines: 3 }} render="virtual">
+    objects={{ size: [80, 60], gap: 10, lines: 3 }} render="virtual" edge>
     {Array.from({ length: 12 }, (_, index) => <div key={`right-${index + 1}`}>Right {index + 1}</div>)}
   </MorphScroll></div>
   <LiveGrid />
@@ -89,7 +89,7 @@ createApp(<>
     objects={{ size: [80, 60], gap: 10, lines: 3 }}>
     {Array.from({ length: 12 }, (_, index) => <div key={`combo-${index + 1}`}>Combo {index + 1}</div>)}
   </MorphScroll></div>
-  <div id="tracking"><MorphScroll ref={tracking} direction="hybrid" size={[180, 120]} trackVisibility
+  <div id="tracking"><MorphScroll ref={tracking} direction="hybrid" size={[180, 120]} trackVisibility edge={{ element: <span>Fade</span>, size: 20 }}
     objects={{ size: [80, 60], gap: 10, lines: 3 }}>
     {Array.from({ length: 12 }, (_, index) => <div key={`tracking-${index + 1}`}>Tracking {index + 1}</div>)}
   </MorphScroll></div>
