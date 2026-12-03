@@ -12,7 +12,7 @@ version or publication status.
 | One-axis scroll and fixed objects | Numeric cells fill the cross axis, with `objects.lines`, `order`, last-line `align`, empty fallback, and empty clearing for fixed-size static/live objects; browser checked for both axes, resize, `fromRight`, virtual windows, and live lists | Mixed-size grids and empty clearing in slider modes |
 | Natural-size objects | Normal-flow lists and keyed measured windows work, including empty clearing for static/live objects | Mixed layouts and sparse estimate refinement |
 | First-child sizing | Static one-axis sliders work | Virtual and reactive collections |
-| Wrapper | One-axis `margin`, `minSize`, and `align` work with fixed, virtual, and page layouts | Hybrid and remaining layout combinations |
+| Wrapper | `margin`, `minSize`, and `align` work with one-axis fixed, virtual, and page layouts and fixed hybrid grids | Measured hybrid and remaining layout combinations |
 | Viewport and object pages | One-axis page model works | Hybrid pairs and variable-size object pages |
 | Direction and origin | `x`, `y`, one-axis `fromRight`, and fixed-size static/live hybrid scroll grids with `fromRight` work | Measured hybrid layouts, hybrid sliders and remaining right-origin interactions |
 | Position policies | Initial pixel/end position and `stickToEnd` work on one axis or independently on fixed hybrid axes | `loop`; measured hybrid axes |

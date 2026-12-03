@@ -158,7 +158,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
         keys: controlInput.includes("keys"), arrows: controlInput.includes("arrows") }
     : controlInput ?? {};
   if (direction === "hybrid" && (mode !== "scroll" ||
-      wrapper || controls.bar || controls.arrows ||
+      controls.bar || controls.arrows ||
       size === "auto" ||
       typeof objects?.size !== "number" &&
         (!Array.isArray(objects?.size) || objects.size.some((value) => typeof value !== "number")))) {
@@ -527,7 +527,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
     const count = list ? activeLiveIds.length : activeIndices.length;
     let indices: number[];
     if (windowed && direction === "hybrid") {
-      const x = viewport ? reverseX ? Math.max(0, viewport.scrollWidth - viewport.clientWidth) - viewport.scrollLeft : viewport.scrollLeft : initialX === "end" ? 0 : initialX;
+      const x = (viewport ? reverseX ? Math.max(0, viewport.scrollWidth - viewport.clientWidth) - viewport.scrollLeft : viewport.scrollLeft : initialX === "end" ? 0 : initialX)
+        - (reverseX ? marginRight : marginLeft);
       const extentX = viewport?.clientWidth || width;
       indices = [];
       uniform.boxes.forEach((box, index) => {
@@ -1087,8 +1088,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
         if (!box) return;
         const align = options?.align ?? "start";
         const offset = (space: number, length: number) => align === "center" ? (space - length) / 2 : align === "end" ? space - length : 0;
-        moveTo(box.left - offset(viewport.clientWidth, objectWidth),
-          box.top - offset(viewport.clientHeight, objectHeight), options?.duration);
+        moveTo((reverseX ? marginRight : marginLeft) + box.left - offset(viewport.clientWidth, objectWidth),
+          marginTop + box.top - offset(viewport.clientHeight, objectHeight), options?.duration);
         return;
       }
       const currentPosition = axisPosition(viewport);

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Apply wrapper margins, minimum size, and alignment in fixed hybrid grids,
+  including right-origin virtual windows and object commands.
 - Render four independently enabled edges on fixed hybrid grids, including
   right-origin x sides.
 - Report two-axis `trackVisibility` values and clipped-side classes in fixed

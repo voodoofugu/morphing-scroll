@@ -67,7 +67,8 @@ It is not a drop-in replacement for the React component.
    both axes, including a right origin. `objects.empty: "clear"` closes gaps
    for either collection. `trackVisibility` reports the lower visible fraction
    of the two axes and the clipped sides. `edge` renders four independently
-   enabled sides. Hybrid sliders, measured items, and bars still need parity work.
+   enabled sides. `wrapper` margins, minimum size, and alignment apply on both
+   axes. Hybrid sliders, measured items, and bars still need parity work.
    `render={{ mode: "virtual", deferLoadOnScroll: true }}` now holds new
    content until scrolling stops; `fallback` or `{ loading }` supplies its
    temporary node. In lazy mode, new rows wait without mounting a placeholder.

@@ -173,3 +173,30 @@ test("renders four independent hybrid edges including right-origin sides", async
   await expect(reversed.locator(".ms-right")).toHaveClass(/ms-disabled/);
   await expect(reversed.locator(".ms-left")).toHaveCSS("--ms-edge-visibility", "1");
 });
+
+test("accounts for wrapper margins in hybrid commands and virtual windows", async ({ page }) => {
+  await page.goto("./hybrid.html");
+  const root = page.locator("#wrapped");
+  const viewport = root.locator(".ms-viewport");
+  const wrapper = root.locator(".ms-objects-wrapper");
+  const rows = root.locator(".ms-object-box");
+  await expect(wrapper).toHaveCSS("margin", "10px 20px 30px 40px");
+  await expect(wrapper).toHaveCSS("width", "300px");
+  await expect(wrapper).toHaveCSS("height", "280px");
+  await expect(rows).toHaveText(["Wrap 1", "Wrap 2", "Wrap 4", "Wrap 5"]);
+  await page.evaluate(() => (window as any).hybridWrapped.current.scrollToObject("wrap-5", { duration: 0 }));
+  await expect.poll(() => viewport.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([130, 80]);
+  await expect(rows).toHaveText(["Wrap 5", "Wrap 6", "Wrap 8", "Wrap 9"]);
+  const reversed = page.locator("#wrapped-right");
+  const reverseViewport = reversed.locator(".ms-viewport");
+  await expect.poll(() => reverseViewport.evaluate((element) => element.scrollLeft)).toBe(180);
+  await expect(reversed.locator(".ms-object-box")).toHaveText(["Wrap right 1", "Wrap right 2", "Wrap right 4", "Wrap right 5"]);
+  await page.evaluate(() => (window as any).hybridWrappedRight.current.scrollToObject("wrapright-5", { duration: 0 }));
+  await expect.poll(() => reverseViewport.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([70, 80]);
+  const center = page.locator("#wrapper-center .ms-object-box");
+  expect(await center.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const viewport = element.closest(".ms-viewport")!.getBoundingClientRect();
+    return [box.left - viewport.left, box.top - viewport.top];
+  })).toEqual([50, 30]);
+});

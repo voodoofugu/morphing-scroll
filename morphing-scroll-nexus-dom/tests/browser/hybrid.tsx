@@ -7,6 +7,8 @@ const columnOrder = { current: null as MorphScrollHandle | null };
 const virtual = { current: null as MorphScrollHandle | null };
 const right = { current: null as MorphScrollHandle | null };
 const tracking = { current: null as MorphScrollHandle | null };
+const wrapped = { current: null as MorphScrollHandle | null };
+const wrappedRight = { current: null as MorphScrollHandle | null };
 const positions: [number, number][] = [];
 const hybridRender = new URLSearchParams(location.search).has("lazy") ? "lazy" : "virtual";
 const liveModel = store({
@@ -93,5 +95,19 @@ createApp(<>
     objects={{ size: [80, 60], gap: 10, lines: 3 }}>
     {Array.from({ length: 12 }, (_, index) => <div key={`tracking-${index + 1}`}>Tracking {index + 1}</div>)}
   </MorphScroll></div>
+  <div id="wrapped"><MorphScroll ref={wrapped} direction="hybrid" size={[180, 120]}
+    wrapper={{ margin: [10, 20, 30, 40], minSize: [300, 280] }}
+    objects={{ size: [80, 60], gap: 10, lines: 3 }} render="virtual">
+    {Array.from({ length: 12 }, (_, index) => <div key={`wrap-${index + 1}`}>Wrap {index + 1}</div>)}
+  </MorphScroll></div>
+  <div id="wrapped-right"><MorphScroll ref={wrappedRight} direction="hybrid" fromRight size={[180, 120]}
+    wrapper={{ margin: [10, 20, 30, 40], minSize: [300, 280] }}
+    objects={{ size: [80, 60], gap: 10, lines: 3 }} render="virtual">
+    {Array.from({ length: 12 }, (_, index) => <div key={`wrapright-${index + 1}`}>Wrap right {index + 1}</div>)}
+  </MorphScroll></div>
+  <div id="wrapper-center"><MorphScroll direction="hybrid" size={[180, 120]}
+    wrapper={{ align: ["center", "center"] }} objects={{ size: [80, 60], lines: 1 }}>
+    <div>Centered</div>
+  </MorphScroll></div>
 </>, "#app");
-Object.assign(window, { hybridGrid: grid, hybridColumn: column, hybridColumnOrder: columnOrder, hybridVirtual: virtual, hybridRight: right, hybridLive: live, hybridTracking: tracking, hybridPositions: positions });
+Object.assign(window, { hybridGrid: grid, hybridColumn: column, hybridColumnOrder: columnOrder, hybridVirtual: virtual, hybridRight: right, hybridLive: live, hybridTracking: tracking, hybridWrapped: wrapped, hybridWrappedRight: wrappedRight, hybridPositions: positions });

@@ -107,6 +107,7 @@ growing content independently on each axis.
 `trackVisibility` reports the lower visible fraction across x and y and marks
 each clipped side on the object box.
 `edge` renders four independent sides; `fromRight` swaps the physical x edges.
+`wrapper` margins, minimum size, and alignment also work in fixed hybrid grids.
 
 For page content with a natural height, omit `objects` and put one JSX object
 inside a parent with a defined size:
