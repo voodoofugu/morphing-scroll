@@ -5,6 +5,9 @@ import { shiftSliderWindow, sliderWindowLimit, sliderWindowPages } from "../../s
 import { VariableAxisLayout } from "./variableAxisLayout.js";
 import { nativeWheelHasPriority } from "../../src/helpers/gestureRelay";
 import createPointerRuntime, { type PointerRuntime } from "../../src/helpers/createPointerRuntime";
+import handleMouseOrTouch from "../../src/helpers/handleMouseOrTouch";
+import createSchedulerRAF from "../../src/helpers/createSchedulerRAF";
+import createTasks from "../../src/helpers/createTasks";
 
 type Vec2 = [x: number, y: number];
 type ObjectDimension = number | "full" | "auto" | "firstChild";
@@ -562,6 +565,13 @@ export function MorphScroll<Item extends IdentifiedItem>({
   let settleDeferred = () => {};
   let clearEmptyObject = (_id: string | number) => {};
   let clearFrame = 0;
+  const pointerOverscroll = { x: 0, y: 0 };
+  const touchActionAt = (maxX: number, maxY: number) => {
+    if (mode !== "scroll" || !(controls.drag || wheelEnabled)) return "auto";
+    const ownsX = direction !== "y" && maxX > 0;
+    const ownsY = direction !== "x" && maxY > 0;
+    return [!ownsX && "pan-x", !ownsY && "pan-y", "pinch-zoom"].filter(Boolean).join(" ");
+  };
 
   const local = store({
     state: {
@@ -569,6 +579,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
       top: initialY === "end" ? 0 : initialY,
       maxX: 0,
       maxY: 0,
+      touchAction: touchActionAt(0, 0),
       metrics: { firstWidth: 0, firstHeight: 0, viewportWidth: 0, viewportHeight: 0 } as Metrics,
       barMetrics: { position: 0, max: 0, viewport: 0 } as BarMetrics,
       edges: { before: false, after: false, xBefore: false, xAfter: false, yBefore: false, yAfter: false },
@@ -584,6 +595,13 @@ export function MorphScroll<Item extends IdentifiedItem>({
       heldWheelKeys: new Set<string>(),
       lastWheelHandledAt: -Infinity,
       pointerRuntime: null as PointerRuntime | null,
+      pointerTasks: createTasks(),
+      pointerScheduler: createSchedulerRAF(),
+      pointerScrollState: { targetScrollX: 0, targetScrollY: 0, animating: false,
+        animationFrameId: null as number | null, wheelMode: null, lastWheelAt: 0 },
+      clickedObject: null as "wrapp" | "thumb" | "slider" | null,
+      isDragging: false,
+      overscroll: pointerOverscroll,
     },
     acts: ({ get, set }) => {
       clearEmptyObject = (id) => {
@@ -652,7 +670,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
           edgeState.yBefore !== previousEdges.yBefore || edgeState.yAfter !== previousEdges.yAfter
         ) ? { edges: edgeState } : {};
         const page = pageModel ? activePagePatch(pageModel.pageAt(direction === "x" ? position.left : position.top)) : {};
-        set({ ...position, ...nextBar, ...nextEdges, ...page });
+        set({ ...position, touchAction: touchActionAt(position.maxX, position.maxY),
+          ...nextBar, ...nextEdges, ...page });
       };
       const recalculate = (measuredWidth: number, measuredHeight: number, viewportWidth: number, viewportHeight: number) => {
         const layout = calculatePages(measuredWidth, measuredHeight, viewportWidth, viewportHeight);
@@ -737,7 +756,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
       };
     },
     mount({ refs, onCleanup }) {
-      onCleanup(() => refs.pointerRuntime.current?.destroy());
+      onCleanup(() => {
+        refs.pointerRuntime.current?.destroy();
+        refs.pointerScheduler.current.cancel();
+        refs.pointerTasks.current.clear();
+      });
     },
   });
   let observer: ResizeObserver | undefined;
@@ -960,7 +983,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     onScrollPosition?.(position.left, position.top, {
       x: position.maxX,
       y: position.maxY,
-    }, { x: 0, y: 0 });
+    }, pointerOverscroll);
   };
 
   onCleanup(() => {
@@ -1614,7 +1637,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
           <div
             className="ms-viewport"
             tabIndex={0}
-            style={{
+            style={$.touchAction.map((touchAction) => ({
               width: "100%",
               height: "100%",
               overflowX: direction !== "y" && (wheelEnabled || nativeBar) ? "auto" : "hidden",
@@ -1626,9 +1649,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
               alignItems: wrapper?.align ? safeAlign(direction === "x" ? alignY : alignX) : undefined,
               scrollSnapType: pageMode ? `${direction} mandatory` : undefined,
               cursor: controls?.drag ? "grab" : undefined,
+              touchAction,
               scrollbarWidth: thumbConfig ? "none" : undefined,
               overflowAnchor: variableLayout ? "none" : undefined,
-            }}
+            }))}
             ref={(node) => {
               observer?.disconnect();
               observer = undefined;
@@ -1644,7 +1668,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
                 return;
               }
               if (!attachedHandle) { writeHandle(handle); attachedHandle = true; }
-              if (controls?.drag) {
+              if (controls?.drag || wheelEnabled) {
                 const current = viewport;
                 const guard = (event: MouseEvent) => {
                   if (!suppressClick) return;
@@ -1697,13 +1721,70 @@ export function MorphScroll<Item extends IdentifiedItem>({
             }}
             onPointerDown={(event) => {
               const pointer = event as PointerEvent;
-              if (!controls?.drag || pointer.pointerType === "touch" || pointer.button !== 0 || !viewport || drag) return;
+              const touch = pointer.pointerType === "touch";
+              if (!viewport || drag || pointer.button !== 0 ||
+                (!controls?.drag && !(touch && wheelEnabled)) || touch && mode !== "scroll") return;
               const target = pointer.target as Element;
               if (target.closest(".ms-viewport") !== viewport) return;
               if (target.closest('[ms-custom-drag], [draggable="true"], [contenteditable], input, textarea, select')) return;
               if (direction === "x" ? viewport.scrollWidth <= viewport.clientWidth
                 : direction === "y" ? viewport.scrollHeight <= viewport.clientHeight
                 : viewport.scrollWidth <= viewport.clientWidth && viewport.scrollHeight <= viewport.clientHeight) return;
+              if (touch) {
+                const element = viewport;
+                const runtime = refs.pointerRuntime.current ??= createPointerRuntime();
+                if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(commandFrame);
+                refs.clickedObject.current = "wrapp";
+                refs.isDragging.current = false;
+                handleMouseOrTouch({
+                  scrollElement: element,
+                  target: target as HTMLElement,
+                  clickedObject: refs.clickedObject,
+                  mode: "scroll",
+                  direction,
+                  scrollStateRef: refs.pointerScrollState.current,
+                  sizeLocal: [element.clientWidth, element.clientHeight],
+                  smoothScroll: (position, axis, duration) => {
+                    if (position === null) return null;
+                    moveTo(axis === "x" ? reverseX ? xMax(element) - position : position : readX(element),
+                      axis === "y" ? position : element.scrollTop, duration);
+                    return null;
+                  },
+                  triggerUpdate: () => { reportScrolling(); updatePosition(element, state.visible, acts.report); },
+                  setOverscroll: (axis, value) => {
+                    pointerOverscroll[axis] = value;
+                    const content = element.firstElementChild as HTMLElement | null;
+                    if (content) content.style.transform = `translate3d(${pointerOverscroll.x}px, ${pointerOverscroll.y}px, 0)`;
+                    onScrollPosition?.(readX(element), element.scrollTop,
+                      { x: xMax(element), y: Math.max(0, element.scrollHeight - element.clientHeight) },
+                      pointerOverscroll);
+                  },
+                  thumbSize: 0,
+                  axisFromAtr: null,
+                  duration: 0,
+                  scrollBarEdge: [0, 0],
+                  rafScrollAnim: refs.pointerScheduler.current,
+                  isTouched: true,
+                  gap: [gapX, gapY],
+                  overscrollRef: refs.overscroll,
+                  objLengthPerSize: [items.length, items.length],
+                  isDraggingRef: refs.isDragging,
+                  maxScrollSize: [xMax(element), Math.max(0, element.scrollHeight - element.clientHeight)],
+                  emitNavigate: (reason, axis, from, to) => onNavigate?.({ reason, axis, from, to }),
+                  pointerId: pointer.pointerId,
+                  startPoint: { x: pointer.clientX, y: pointer.clientY },
+                  runtime,
+                  flipX: reverseX ? (value) => xMax(element) - value : undefined,
+                  tasks: refs.pointerTasks.current,
+                });
+                document.addEventListener("pointerup", (up) => {
+                  if (up.pointerId !== pointer.pointerId || !refs.isDragging.current) return;
+                  suppressClick = true;
+                  if (clearClickGuard !== undefined) clearTimeout(clearClickGuard);
+                  clearClickGuard = setTimeout(() => { suppressClick = false; clearClickGuard = undefined; }, 0);
+                }, { capture: true, signal: runtime.controller?.signal });
+                return;
+              }
               drag = { pointerId: pointer.pointerId, x: pointer.clientX, y: pointer.clientY, left: readX(viewport), top: viewport.scrollTop, moved: false };
               const runtime = refs.pointerRuntime.current ??= createPointerRuntime();
               runtime.controller?.abort();

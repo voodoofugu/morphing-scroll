@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Use the shared pointer handler for touch content drag in scroll mode, including
+  inertia, visual overscroll, right-origin movement, and two-axis grids.
+  Derive `touch-action` from measured scroll room so free axes remain native.
 - Keep a controlled wheel burst at the edge for 200 ms before handing it to
   an outer scroll, while stopping consumed events from reaching ancestors.
 - Use the matching diagonal wheel channel in hybrid direction switching and

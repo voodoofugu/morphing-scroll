@@ -15,9 +15,13 @@ framework API needs evidence from repeated integration needs later.
 Content drag now uses the existing `createPointerRuntime` through a lazy
 `store.refs` cell. The store mount owns its cleanup; the shared scroll writer
 coalesces pointer moves into one DOM write per frame and flushes on release.
-This establishes the ownership boundary for adapting the original touch,
-inertia, and gesture handoff helper. Those behaviors are still pending; the
-React helper needs a Nexus-facing adapter for its callbacks and task state.
+This established the ownership boundary for adapting the original gesture
+helper. The first adapter now invokes `handleMouseOrTouch` for touch content drag in
+scroll mode. Its tasks, RAF scheduler, mutable refs, and cleanup belong to the
+Nexus store; measured scroll bounds determine `touch-action` in the same render
+state update as position and edges. The handler supplies momentum and edge
+return without copying its physics. Slider touch controls, nested pointer
+handoff, and full gesture ownership are still open.
 
 The new renderer is being developed as the separate
 `morphing-scroll-nexus-dom` package in the directory of the same name.
