@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Place one-axis custom bars on the opposite side with `controls.bar.reverse`;
+  report hover and scroll activity through `--ms-bar-visibility` and bar classes.
 - Reserve space for slider arrows with `controls.arrows.reserveSpace`, using
   their size to recalculate viewport pages across resize and `fromRight`.
 - Support `controls.keys` pan, step, and focus modes with a configurable pan

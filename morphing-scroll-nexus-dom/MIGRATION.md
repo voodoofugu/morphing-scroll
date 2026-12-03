@@ -21,6 +21,8 @@ It is not a drop-in replacement for the React component.
    A custom thumb now works in scroll mode, and object sliders accept custom
    page markers. `controls.arrows={{ size: 40, reserveSpace: true }}` leaves
    strips beside a one-axis slider and reduces its viewport accordingly.
+   `controls.bar.reverse` moves a custom bar to the opposite side;
+   `showOnHover` exposes `--ms-bar-visibility` and state classes for your CSS.
    Drag momentum and nested pointer gesture handoff are still pending.
    `trackVisibility` and `edge={{ size }}` expose visibility variables for
    application CSS without imposing a default edge appearance.

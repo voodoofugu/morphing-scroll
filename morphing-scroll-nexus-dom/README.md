@@ -185,7 +185,7 @@ marker has `aria-current="page"`:
 | `pages` | `"viewport" \| "object" \| { basis: "viewport" \| "object"; align?: "start" \| "center" \| "end" }` | Page stops for slider modes. Object pages require static, first-child-measured objects. |
 | `controls.arrows` | `boolean \| { element?: JSX; size?: number; reserveSpace?: boolean }` | Add previous and next page buttons in slider modes. One right-facing element is mirrored or rotated for the previous and vertical buttons. `reserveSpace` moves the viewport between arrow strips of `size` pixels (40 by default). |
 | `controls.drag` | `boolean` | Drag scrollable content with a mouse or pen. Touch continues to use native browser scrolling. |
-| `controls.bar` | `JSX \| JSX[] \| { element: JSX \| JSX[]; edgeGap?: number; trackGap?: number; thumbMinSize?: number }` | One custom draggable thumb in scroll mode, or one marker per page in slider modes. |
+| `controls.bar` | `JSX \| JSX[] \| { element: JSX \| JSX[]; edgeGap?: number; trackGap?: number; thumbMinSize?: number; reverse?: boolean; showOnHover?: boolean }` | One custom draggable thumb in scroll mode, or one marker per page in slider modes. `reverse` moves the bar to the opposite side. `showOnHover` reports visibility as `--ms-bar-visibility` (`0` or `1`) and applies `ms-hover` / `ms-leave`; style these signals in application CSS. |
 | `controls.wheel` | `boolean` | Map a vertical wheel to horizontal scrolling. At the rail edge, the wheel can scroll an outer page. Defaults to on in scroll mode and off in slider modes. |
 | `controls.keys` | `boolean \| { mode?: "pan" \| "step" \| "focus"; step?: number }` | Arrow keys pan by 40 px in scroll mode and step pages in slider modes by default. `pan` accepts a custom pixel step; `focus` follows objects, including across fixed grids. Keys are enabled when `controls` is omitted, and disabled when an explicit `controls` set omits them. |
 | `initialPosition` | `number \| "end" \| [x, y]` | Initial pixel position or content end. `"end"` waits for scrollable content and applies once. Default `0`. |
@@ -230,7 +230,7 @@ restored.
 `"firstChild"` is available only for static JSX children without windowed
 rendering. Object pages currently require it along the scroll axis. Measured
 hybrid scrolling, drag momentum, nested pointer gesture
-handoff, arrow space reservation, loops, and the other 3.x controls are
+handoff, loops, and the other 3.x controls are
 not implemented. This version uses native browser scrolling beneath its
 optional custom bar.
 

@@ -12,7 +12,7 @@ export type WrapperConfig = {
   minSize?: WrapperSize | [x: WrapperSize, y: WrapperSize];
   align?: Align | [x: Align, y: Align];
 };
-type BarOptions = { element: Renderable; edgeGap?: number; trackGap?: number; thumbMinSize?: number };
+type BarOptions = { element: Renderable; edgeGap?: number; trackGap?: number; thumbMinSize?: number; reverse?: boolean; showOnHover?: boolean };
 type BarConfig = Renderable | BarOptions;
 type ArrowConfig = boolean | { element?: Renderable; size?: number; reserveSpace?: boolean };
 type Metrics = { firstWidth: number; firstHeight: number; viewportWidth: number; viewportHeight: number };
@@ -236,9 +236,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const barConfig = controls?.bar
     ? isBarOptions(controls.bar)
       ? { element: controls.bar.element, edgeGap: controls.bar.edgeGap ?? 0,
-          trackGap: controls.bar.trackGap ?? 0, thumbMinSize: controls.bar.thumbMinSize ?? 24 }
-      : { element: controls.bar, edgeGap: 0, trackGap: 0, thumbMinSize: 24 }
+          trackGap: controls.bar.trackGap ?? 0, thumbMinSize: controls.bar.thumbMinSize ?? 24,
+          reverse: controls.bar.reverse ?? false, showOnHover: controls.bar.showOnHover ?? false }
+      : { element: controls.bar, edgeGap: 0, trackGap: 0, thumbMinSize: 24, reverse: false, showOnHover: false }
     : undefined;
+  const barOnLeft = fromRight !== Boolean(barConfig?.reverse);
   const markerConfig = pageMode ? barConfig : undefined;
   const thumbConfig = !pageMode ? barConfig : undefined;
   if (markerConfig && !Array.isArray(markerConfig.element)) {
@@ -248,7 +250,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
     throw new Error("MorphScroll scroll bar requires one thumb element.");
   }
   if (barConfig && (!Number.isFinite(barConfig.edgeGap) || !Number.isFinite(barConfig.trackGap) ||
-      barConfig.trackGap < 0 || !Number.isFinite(barConfig.thumbMinSize) || barConfig.thumbMinSize <= 0)) {
+      barConfig.trackGap < 0 || !Number.isFinite(barConfig.thumbMinSize) || barConfig.thumbMinSize <= 0 ||
+      typeof barConfig.reverse !== "boolean" || typeof barConfig.showOnHover !== "boolean")) {
     throw new Error("MorphScroll controls.bar requires a finite edgeGap, non-negative trackGap, and positive thumbMinSize.");
   }
   const arrowConfig = controls?.arrows && typeof controls.arrows === "object" && !Array.isArray(controls.arrows) && !("kind" in controls.arrows)
@@ -610,6 +613,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
   let pendingAnchor = 0;
   const variableObservers = new Map<string | number, ResizeObserver>();
   let scrollIdleTimer: ReturnType<typeof setTimeout> | undefined;
+  let barHideTimer: ReturnType<typeof setTimeout> | undefined;
+  let barLeaveTimer: ReturnType<typeof setTimeout> | undefined;
+  let barElement: HTMLDivElement | null = null;
+  let barHovered = false;
+  let thumbHeld = false;
   let scrolling = false;
   let navigatedPage: number | null = null;
   let pendingNavigateReason: string | null = null;
@@ -655,8 +663,32 @@ export function MorphScroll<Item extends IdentifiedItem>({
     else if (handleRef) handleRef.current = value;
   };
 
+  const showBar = () => {
+    if (!barConfig?.showOnHover || !barElement) return;
+    if (barHideTimer !== undefined) clearTimeout(barHideTimer);
+    if (barLeaveTimer !== undefined) clearTimeout(barLeaveTimer);
+    barElement.style.setProperty("--ms-bar-visibility", "1");
+    barElement.classList.remove("ms-leave");
+    barElement.classList.add("ms-hover");
+  };
+  const hideBar = () => {
+    if (!barConfig?.showOnHover || !barElement || barHovered || thumbHeld || scrolling) return;
+    barElement.style.setProperty("--ms-bar-visibility", "0");
+    barElement.classList.remove("ms-hover");
+    barElement.classList.add("ms-leave");
+    if (barLeaveTimer !== undefined) clearTimeout(barLeaveTimer);
+    const element = barElement;
+    barLeaveTimer = setTimeout(() => { element.classList.remove("ms-leave"); barLeaveTimer = undefined; }, 200);
+  };
+  const scheduleBarHide = () => {
+    if (!barConfig?.showOnHover) return;
+    if (barHideTimer !== undefined) clearTimeout(barHideTimer);
+    barHideTimer = setTimeout(() => { barHideTimer = undefined; hideBar(); }, 1000);
+  };
+
   const reportScrolling = () => {
-    if (!onScrollingChange && !onNavigate) return;
+    if (!onScrollingChange && !onNavigate && !barConfig?.showOnHover) return;
+    showBar();
     if (!scrolling) {
       scrolling = true;
       onScrollingChange?.(true);
@@ -670,6 +702,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
       }
       scrolling = false;
       onScrollingChange?.(false);
+      scheduleBarHide();
       if (pageMode && pageModel && viewport) {
         const landed = pageModel.pageAt(axisPosition(viewport));
         if (navigatedPage !== null && landed !== navigatedPage) {
@@ -755,6 +788,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
     for (const watched of variableObservers.values()) watched.disconnect();
     variableObservers.clear();
     if (scrollIdleTimer !== undefined) clearTimeout(scrollIdleTimer);
+    if (barHideTimer !== undefined) clearTimeout(barHideTimer);
+    if (barLeaveTimer !== undefined) clearTimeout(barLeaveTimer);
     if (clearClickGuard !== undefined) clearTimeout(clearClickGuard);
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(pageFrame);
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(visibilityFrame);
@@ -1003,6 +1038,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
     const track = event.currentTarget as HTMLDivElement;
     const thumb = track.querySelector<HTMLElement>(".ms-thumb");
     if (!thumb) return;
+    thumbHeld = true;
+    showBar();
     const trackRect = track.getBoundingClientRect();
     const thumbRect = thumb.getBoundingClientRect();
     const horizontal = direction === "x";
@@ -1035,6 +1072,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
       thumb.classList.remove("ms-grabbing");
       controller.abort();
       if (thumbController === controller) thumbController = undefined;
+      thumbHeld = false;
+      scheduleBarHide();
     };
     document.addEventListener("pointerup", finish, { signal: controller.signal });
     document.addEventListener("pointercancel", finish, { signal: controller.signal });
@@ -1210,7 +1249,8 @@ export function MorphScroll<Item extends IdentifiedItem>({
           top: direction === "y" && reservedArrowSize ? `${reservedArrowSize}px` : undefined,
           width: direction === "x" && reservedArrowSize ? `calc(100% - ${reservedArrowSize * 2}px)` : "100%",
           height: direction === "y" && reservedArrowSize ? `calc(100% - ${reservedArrowSize * 2}px)` : "100%",
-        }}>
+        }} onMouseEnter={() => { barHovered = true; showBar(); }}
+          onMouseLeave={() => { barHovered = false; hideBar(); }}>
           <div
             className="ms-viewport"
             tabIndex={0}
@@ -1379,14 +1419,19 @@ export function MorphScroll<Item extends IdentifiedItem>({
           {thumbConfig && (
             <div
               className="ms-bar"
+              ref={(node) => {
+                barElement = node as HTMLDivElement | null;
+                if (barElement && thumbConfig.showOnHover) barElement.style.setProperty("--ms-bar-visibility", "0");
+              }}
               aria-label="Scroll position"
               style={$.barMetrics.map(({ max }) => ({
                 position: "absolute",
                 display: max > 0 ? "block" : "none",
-                right: direction === "y" && !fromRight ? `${thumbConfig.edgeGap}px` : undefined,
-                bottom: direction === "x" ? `${thumbConfig.edgeGap}px` : undefined,
+                right: direction === "y" && !barOnLeft ? `${thumbConfig.edgeGap}px` : undefined,
+                bottom: direction === "x" && !thumbConfig.reverse ? `${thumbConfig.edgeGap}px` : undefined,
                 top: direction === "y" ? `${thumbConfig.trackGap}px` : undefined,
-                left: direction === "x" ? `${thumbConfig.trackGap}px` : fromRight ? `${thumbConfig.edgeGap}px` : undefined,
+                left: direction === "x" ? `${thumbConfig.trackGap}px` : barOnLeft ? `${thumbConfig.edgeGap}px` : undefined,
+                ...(direction === "x" && thumbConfig.reverse ? { top: `${thumbConfig.edgeGap}px` } : {}),
                 height: direction === "y" ? `calc(100% - ${2 * thumbConfig.trackGap}px)` : "fit-content",
                 width: direction === "x" ? `calc(100% - ${2 * thumbConfig.trackGap}px)` : "fit-content",
                 cursor: "pointer",
@@ -1437,7 +1482,17 @@ export function MorphScroll<Item extends IdentifiedItem>({
           </div>
         )}
         {markerConfig && (
-          <div className="ms-slider" style={{ position: "absolute", left: "0", right: "0", bottom: `${markerConfig.edgeGap}px`, display: "flex", flexDirection: reverseX ? "row-reverse" : "row", justifyContent: "center", gap: "8px", pointerEvents: "none" }}>
+          <div className="ms-slider" style={{
+            position: "absolute",
+            "--ms-bar-visibility": markerConfig.showOnHover ? "0" : undefined,
+            left: direction === "x" ? "0" : barOnLeft ? `${markerConfig.edgeGap}px` : undefined,
+            right: direction === "x" ? "0" : !barOnLeft ? `${markerConfig.edgeGap}px` : undefined,
+            top: direction === "y" ? "50%" : markerConfig.reverse ? `${markerConfig.edgeGap}px` : undefined,
+            bottom: direction === "x" && !markerConfig.reverse ? `${markerConfig.edgeGap}px` : undefined,
+            transform: direction === "y" ? "translateY(-50%)" : undefined,
+            display: "flex", flexDirection: direction === "y" ? "column" : reverseX ? "row-reverse" : "row",
+            justifyContent: "center", gap: "8px", pointerEvents: "none",
+          }} ref={(node) => { barElement = node as HTMLDivElement | null; }}>
             {(markerConfig.element as readonly Renderable[]).map((marker, index) => (
               <button
                 type="button"
