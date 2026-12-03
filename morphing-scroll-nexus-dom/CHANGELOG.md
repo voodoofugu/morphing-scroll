@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expose list roles and ARIA positions for virtual and lazy scroll objects,
+  updating their count after empty clearing or live list changes.
 - Clear empty static and live objects from one-axis scroll layouts, including
   fixed-size and measured virtual windows, without remounting them repeatedly.
 - Show `fallback.empty` for objects with no element children under

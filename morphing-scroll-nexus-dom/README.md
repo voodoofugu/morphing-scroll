@@ -78,6 +78,9 @@ keyed store items. Use
 reach the viewport. Static JSX and keyed live items may use `"auto"` along the
 scroll axis: their sizes are measured as they enter the window. Keyed sizes
 follow item ids through reorder and replacement.
+In scroll mode, both window types expose `role="list"` on the wrapper and
+`role="listitem"` with `aria-setsize` and `aria-posinset` on each mounted object.
+These values follow empty-object clearing and live list changes.
 `render={{ mode: "virtual", deferLoadOnScroll: true }}` keeps already loaded
 content visible while scrolling and shows `fallback` for newly reached objects
 until movement stops. Pass a node or `{ loading: node }`. In lazy mode, new

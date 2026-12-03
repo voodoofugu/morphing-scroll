@@ -421,6 +421,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
   };
   const safeAlign = (value: Align) => value === "start" ? "flex-start" : value === "center" ? "safe center" : "safe flex-end";
   const renderMode = typeof render === "string" ? render : render?.mode;
+  const asList = Boolean(renderMode && mode === "scroll");
   const windowed = typeof render === "object" ? render : render ? { rootMargin: 0 } : undefined;
   const variableWindow = Boolean(windowed && !pageMode && (direction === "x" ? autoWidth : autoHeight));
   let variableLayout = variableWindow ? new VariableAxisLayout(activeCount(), 50, direction === "x" ? gapX : gapY) : undefined;
@@ -632,7 +633,6 @@ export function MorphScroll<Item extends IdentifiedItem>({
             const metrics = get("metrics");
             reflowUniform(activeCount(), metrics.viewportWidth || width, metrics.viewportHeight || height);
           }
-          if (!variableLayout && flowLayout) return;
           set({ layoutVersion: get("layoutVersion") + 1 });
           if (viewport) set({ visible: visibleAt(windowPosition(axisPosition(viewport)), direction === "x" ? viewport.clientWidth : viewport.clientHeight) });
         },
@@ -1281,6 +1281,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
       <div
         className="ms-object-box"
         ms-child={emptyMode === "clear" ? layoutVersion.map(() => (activeRanks.get(index) ?? -1) + 1) : index + 1}
+        role={asList ? "listitem" : undefined}
+        aria-setsize={asList ? layoutVersion.map(() => activeCount()) : undefined}
+        aria-posinset={asList ? emptyMode === "clear" ? layoutVersion.map(() => (activeRanks.get(index) ?? -1) + 1) : index + 1 : undefined}
         ms-wrap-id={objects?.empty ? String(index) : undefined}
         onClick={objects?.empty ? (event) => checkEmptyAfterClick(event, index) : undefined}
         ref={(node) => {
@@ -1377,6 +1380,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
       <div
         className="ms-object-box"
         ms-child={index.map((value) => value + 1)}
+        role={asList ? "listitem" : undefined}
+        aria-setsize={asList ? layoutVersion.map(() => activeCount()) : undefined}
+        aria-posinset={asList ? index.map((value) => value + 1) : undefined}
         ms-wrap-id={objects?.empty ? String(id) : undefined}
         onClick={objects?.empty ? (event) => checkEmptyAfterClick(event, id) : undefined}
         ref={(node) => {
@@ -1610,6 +1616,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
           >
             <div
               className="ms-objects-wrapper"
+              role={asList ? "list" : undefined}
               style={!flowLayout ? $.layoutVersion.map(() => ({
                 ...wrapperBaseStyle,
                 position: "relative",

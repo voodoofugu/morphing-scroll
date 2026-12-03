@@ -16,7 +16,7 @@ version or publication status.
 | Viewport and object pages | One-axis page model works | Hybrid pairs and variable-size object pages |
 | Direction and origin | `x`, `y`, and one-axis `fromRight` work | `hybrid` and its `fromRight` interactions |
 | Position policies | Initial pixel/end position and one-axis `stickToEnd` work | `loop`; hybrid axis pairs |
-| Render windows | Fixed-size and keyed measured one-axis windows in `virtual` and `lazy` modes; `deferLoadOnScroll` holds new content until idle, with loading fallback in virtual mode | Further layout modes |
+| Render windows | Fixed-size and keyed measured one-axis windows in `virtual` and `lazy` modes; `deferLoadOnScroll` holds new content until idle, with loading fallback in virtual mode; scroll windows expose list roles and ARIA positions | Further layout modes |
 | Inputs | Wheel, mouse/pen drag, and `controls.keys` pan/step/focus modes work on one axis | Touch gesture ownership, momentum, nested pointer handoff, wheel modes |
 | Bars and arrows | Custom thumb, page markers with `bar.maxItems`, one-axis `bar.reverse` and `bar.showOnHover`, pointer drag on `slider` bars, arrow content, and `arrows.reserveSpace` work | Remaining bar settings and touch gesture coverage |
 | Edges and visibility | One-axis edge content, orientation, thickness, disabled class, and CSS visibility signals work | Hybrid behavior and remaining visibility combinations |
