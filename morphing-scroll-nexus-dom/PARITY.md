@@ -9,8 +9,8 @@ version or publication status.
 
 | Area | Current state | Remaining work |
 | --- | --- | --- |
-| One-axis scroll and fixed objects | Numeric cells fill the cross axis, with `objects.lines`, `order`, last-line `align`, empty fallback, and empty clearing for fixed-size static objects; browser checked for both axes, resize, `fromRight`, virtual windows, and live lists | Empty clearing for live/measured objects and mixed-size grids |
-| Natural-size objects | Normal-flow lists and keyed measured windows work | Mixed layouts and sparse estimate refinement |
+| One-axis scroll and fixed objects | Numeric cells fill the cross axis, with `objects.lines`, `order`, last-line `align`, empty fallback, and empty clearing for fixed-size static/live objects; browser checked for both axes, resize, `fromRight`, virtual windows, and live lists | Mixed-size grids and empty clearing in slider modes |
+| Natural-size objects | Normal-flow lists and keyed measured windows work, including empty clearing for static/live objects | Mixed layouts and sparse estimate refinement |
 | First-child sizing | Static one-axis sliders work | Virtual and reactive collections |
 | Wrapper | One-axis `margin`, `minSize`, and `align` work with fixed, virtual, and page layouts | Hybrid and remaining layout combinations |
 | Viewport and object pages | One-axis page model works | Hybrid pairs and variable-size object pages |
@@ -23,7 +23,7 @@ version or publication status.
 | Events | Position, scrolling activity, rendered-key, and one-axis page navigation callbacks work | Overscroll; navigation for all command and gesture paths |
 | Commands | Public `ref` handle supports `scrollTo`, `scrollToObject`, `step`, `pan`, and one-axis `moveFocus`; fixed grid focus follows geometry, including virtual objects and `fromRight` | Hybrid target pairs, mixed-size focus, command navigation events |
 | Drag integrations | Content and thumb drag work | `autoScrollOnDrag`, custom drag handoff |
-| Async content | Deferred loading and `fallback.loading` for one-axis virtual windows; `fallback.empty` for empty static and live objects; clearing for fixed-size static objects | `suspending`, empty clearing in other layouts, other async paths |
+| Async content | Deferred loading and `fallback.loading` for one-axis virtual windows; `fallback.empty` and clearing for empty static/live scroll objects | `suspending`, empty clearing in slider/first-child layouts, other async paths |
 | Trackers | Resize and intersection observers work | Match all 3.x style/measurement cases |
 
 The browser playground and tests use the sibling local `nexus-dom` checkout.
