@@ -58,9 +58,11 @@ It is not a drop-in replacement for the React component.
    `controls.wheel: false` disables the rail's native wheel scrolling while
    commands can still move it. In hybrid mode, `controls.wheel.changeDirection`
    gives the wheel to x; Shift or `changeDirectionBtn` temporarily gives it to y.
-   In scroll mode, touch content drag uses the shared pointer handler when
-   `controls.wheel` or `controls.drag` is enabled, with momentum and visual
-   overscroll. Touch slider controls and nested pointer handoff still need work.
+   Touch content drag uses the shared pointer handler when `controls.drag` is
+   enabled; scroll mode also accepts touch when `controls.wheel` is enabled.
+   Scroll mode has momentum and visual overscroll, while slider content drag
+   settles on its page model. Custom bar touch and nested pointer handoff still
+   need work.
    Numeric `objects.size` now fills as many cross-axis cells as fit, as in the
    React version. Set `objects.lines: 1` for a single row or column; use
    `objects.order` and `objects.align` for placement of a fixed-size grid.

@@ -17,11 +17,12 @@ Content drag now uses the existing `createPointerRuntime` through a lazy
 coalesces pointer moves into one DOM write per frame and flushes on release.
 This established the ownership boundary for adapting the original gesture
 helper. The first adapter now invokes `handleMouseOrTouch` for touch content drag in
-scroll mode. Its tasks, RAF scheduler, mutable refs, and cleanup belong to the
-Nexus store; measured scroll bounds determine `touch-action` in the same render
-state update as position and edges. The handler supplies momentum and edge
-return without copying its physics. Slider touch controls, nested pointer
-handoff, and full gesture ownership are still open.
+scroll and slider modes. Its tasks, RAF scheduler, mutable refs, and cleanup
+belong to the Nexus store; measured scroll bounds determine `touch-action` in
+the same render state update as position and edges. The handler supplies
+momentum and edge return in scroll mode and page settling in an object slider
+without copying its mechanics. Custom bar touch, remaining slider cases,
+nested pointer handoff, and full gesture ownership are still open.
 
 The new renderer is being developed as the separate
 `morphing-scroll-nexus-dom` package in the directory of the same name.

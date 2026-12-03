@@ -567,7 +567,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
   let clearFrame = 0;
   const pointerOverscroll = { x: 0, y: 0 };
   const touchActionAt = (maxX: number, maxY: number) => {
-    if (mode !== "scroll" || !(controls.drag || wheelEnabled)) return "auto";
+    if (!(controls.drag || wheelEnabled)) return "auto";
     const ownsX = direction !== "y" && maxX > 0;
     const ownsY = direction !== "x" && maxY > 0;
     return [!ownsX && "pan-x", !ownsY && "pan-y", "pinch-zoom"].filter(Boolean).join(" ");
@@ -1723,7 +1723,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
               const pointer = event as PointerEvent;
               const touch = pointer.pointerType === "touch";
               if (!viewport || drag || pointer.button !== 0 ||
-                (!controls?.drag && !(touch && wheelEnabled)) || touch && mode !== "scroll") return;
+                (!controls?.drag && !(touch && wheelEnabled)) || touch && pageMode && !pageModel?.count) return;
               const target = pointer.target as Element;
               if (target.closest(".ms-viewport") !== viewport) return;
               if (target.closest('[ms-custom-drag], [draggable="true"], [contenteditable], input, textarea, select')) return;
@@ -1740,7 +1740,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
                   scrollElement: element,
                   target: target as HTMLElement,
                   clickedObject: refs.clickedObject,
-                  mode: "scroll",
+                  mode,
                   direction,
                   scrollStateRef: refs.pointerScrollState.current,
                   sizeLocal: [element.clientWidth, element.clientHeight],
@@ -1761,13 +1761,14 @@ export function MorphScroll<Item extends IdentifiedItem>({
                   },
                   thumbSize: 0,
                   axisFromAtr: null,
-                  duration: 0,
+                  duration: 200,
                   scrollBarEdge: [0, 0],
                   rafScrollAnim: refs.pointerScheduler.current,
                   isTouched: true,
                   gap: [gapX, gapY],
                   overscrollRef: refs.overscroll,
-                  objLengthPerSize: [items.length, items.length],
+                  objLengthPerSize: [pageModel?.count ?? items.length, pageModel?.count ?? items.length],
+                  pageModels: pageModel ? [pageModel, pageModel] : undefined,
                   isDraggingRef: refs.isDragging,
                   maxScrollSize: [xMax(element), Math.max(0, element.scrollHeight - element.clientHeight)],
                   emitNavigate: (reason, axis, from, to) => onNavigate?.({ reason, axis, from, to }),

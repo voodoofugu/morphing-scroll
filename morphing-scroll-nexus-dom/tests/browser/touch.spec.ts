@@ -68,3 +68,22 @@ test("default wheel control accepts touch content drag", async ({ page }) => {
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(20);
 });
+
+test("touch content drag settles on an object page without clicking its button", async ({ page }) => {
+  await page.goto("./page-model.html");
+  const viewport = page.locator("#frame .ms-viewport");
+  const button = page.getByRole("button", { name: "Open object" });
+  await expect.poll(() => page.locator("#metrics").textContent()).not.toBe("0");
+  const box = await button.boundingBox();
+  expect(box).not.toBeNull();
+  const session = await page.context().newCDPSession(page);
+  const at = (x: number) => [{ x, y: box!.y + box!.height / 2 }];
+  const start = box!.x + box!.width / 2;
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(start) });
+  for (let step = 1; step <= 8; step++) {
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(start - step * 14) });
+  }
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBe(210);
+  await expect(page.locator("#clicks")).toHaveText("0");
+});
