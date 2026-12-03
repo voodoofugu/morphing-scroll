@@ -22,3 +22,19 @@ test("disabled wheel leaves the scroll available to commands but not wheel input
   await viewport.evaluate((element) => { element.scrollTop = 120; });
   await expect(viewport).toHaveJSProperty("scrollTop", 120);
 });
+
+test("keeps a wheel burst at the horizontal edge before handing it to the outer scroll", async ({ page }) => {
+  await page.goto("./wheel-priority.html");
+  const outer = page.locator("#handoff .ms-viewport").first();
+  const inner = page.locator("#handoff .ms-viewport").last();
+  await inner.hover();
+  await page.mouse.wheel(0, 100);
+  await expect.poll(() => inner.evaluate((element) => element.scrollLeft)).toBe(100);
+  await expect(outer).toHaveJSProperty("scrollTop", 0);
+  await inner.evaluate((element) => { element.scrollLeft = element.scrollWidth - element.clientWidth; });
+  await page.mouse.wheel(0, 80);
+  await expect(outer).toHaveJSProperty("scrollTop", 0);
+  await page.waitForTimeout(220);
+  await page.mouse.wheel(0, 80);
+  await expect.poll(() => outer.evaluate((element) => element.scrollTop)).toBe(80);
+});

@@ -755,6 +755,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
   let navigatedPage: number | null = null;
   let pendingNavigateReason: string | null = null;
   let lastRenderedKeys: string[] | undefined;
+  let lastWheelHandledAt = -Infinity;
   let attachedHandle = false;
   let commandFrame = 0;
   let focusFrame = 0;
@@ -1723,6 +1724,13 @@ export function MorphScroll<Item extends IdentifiedItem>({
             onBlur={() => { heldWheelKeys.clear(); }}
             onWheel={(event) => {
               const wheel = event as WheelEvent;
+              const claimWheel = (moved: boolean) => {
+                const now = performance.now();
+                if (!moved && now - lastWheelHandledAt > 200) return;
+                lastWheelHandledAt = now;
+                wheel.preventDefault();
+                wheel.stopPropagation();
+              };
               if (pageMode && direction === "y" && wheel.deltaY !== 0) pendingNavigateReason = "wheel";
               if (direction === "hybrid" && wheelEnabled && wheelConfig?.changeDirection && viewport) {
                 if (nativeWheelHasPriority(wheel, viewport)) return;
@@ -1736,11 +1744,13 @@ export function MorphScroll<Item extends IdentifiedItem>({
                 if (axis === "x") {
                   const previous = readX(viewport);
                   const next = Math.max(0, Math.min(xMax(viewport), previous + delta));
-                  if (next !== previous) { writeX(viewport, next); wheel.preventDefault(); }
+                  if (next !== previous) writeX(viewport, next);
+                  claimWheel(next !== previous);
                 } else {
                   const previous = viewport.scrollTop;
                   const next = Math.max(0, Math.min(viewport.scrollHeight - viewport.clientHeight, previous + delta));
-                  if (next !== previous) { viewport.scrollTop = next; wheel.preventDefault(); }
+                  if (next !== previous) viewport.scrollTop = next;
+                  claimWheel(next !== previous);
                 }
                 return;
               }
@@ -1749,10 +1759,10 @@ export function MorphScroll<Item extends IdentifiedItem>({
               if (nativeWheelHasPriority(wheel, viewport)) return;
               const max = xMax(viewport);
               const next = Math.max(0, Math.min(max, readX(viewport) + wheel.deltaY));
-              if (next === readX(viewport)) return;
+              if (next === readX(viewport)) { claimWheel(false); return; }
               if (pageMode) pendingNavigateReason = "wheel";
               writeX(viewport, next);
-              wheel.preventDefault();
+              claimWheel(true);
             }}
           >
             <div

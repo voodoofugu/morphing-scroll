@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep a controlled wheel burst at the edge for 200 ms before handing it to
+  an outer scroll, while stopping consumed events from reaching ancestors.
 - Use the matching diagonal wheel channel in hybrid direction switching and
   normalize line and page deltas to pixels.
 - Keep both native scrollbars for `controls.bar: true` in fixed hybrid grids.
