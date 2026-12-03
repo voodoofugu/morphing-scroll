@@ -14,7 +14,7 @@ export type WrapperConfig = {
 };
 type BarOptions = { element: Renderable; edgeGap?: number; trackGap?: number; thumbMinSize?: number };
 type BarConfig = Renderable | BarOptions;
-type ArrowConfig = boolean | { element: Renderable; size?: number };
+type ArrowConfig = boolean | { element?: Renderable; size?: number; reserveSpace?: boolean };
 type Metrics = { firstWidth: number; firstHeight: number; viewportWidth: number; viewportHeight: number };
 type BarMetrics = { position: number; max: number; viewport: number };
 type ControlName = "wheel" | "drag" | "keys" | "arrows";
@@ -251,12 +251,14 @@ export function MorphScroll<Item extends IdentifiedItem>({
       barConfig.trackGap < 0 || !Number.isFinite(barConfig.thumbMinSize) || barConfig.thumbMinSize <= 0)) {
     throw new Error("MorphScroll controls.bar requires a finite edgeGap, non-negative trackGap, and positive thumbMinSize.");
   }
-  const arrowConfig = controls?.arrows && typeof controls.arrows === "object" && "element" in controls.arrows
+  const arrowConfig = controls?.arrows && typeof controls.arrows === "object" && !Array.isArray(controls.arrows) && !("kind" in controls.arrows)
     ? controls.arrows
     : undefined;
   if (arrowConfig?.size !== undefined && (!Number.isFinite(arrowConfig.size) || arrowConfig.size <= 0)) {
     throw new Error("MorphScroll controls.arrows.size must be a positive pixel value.");
   }
+  const arrowSize = arrowConfig?.size ?? 40;
+  const reservedArrowSize = pageMode && controls.arrows && arrowConfig?.reserveSpace ? arrowSize : 0;
   if (![widthOption, heightOption].every((value) => value === "full" || value === "auto" || value === "firstChild" || Number.isFinite(value) && value > 0) ||
       (!autoSize && ![width, height].every((value) => Number.isFinite(value) && value > 0))) {
     throw new Error('MorphScroll requires positive pixel sizes; size may be "auto", and objects.size may use "full", "auto", or "firstChild".');
@@ -1193,11 +1195,22 @@ export function MorphScroll<Item extends IdentifiedItem>({
         width: resolvedWidth,
         height: resolvedHeight,
       };
+  const arrowButtonStyle = {
+    pointerEvents: "auto",
+    width: reservedArrowSize && direction === "y" ? "100%" : arrowConfig?.size || reservedArrowSize ? `${arrowSize}px` : undefined,
+    height: reservedArrowSize && direction === "x" ? "100%" : arrowConfig?.size || reservedArrowSize ? `${arrowSize}px` : undefined,
+  };
 
   const View = component(
     ({ $, acts, state }) => (
       <div morph-scroll="" className={className} style={{ position: "relative", width: autoSize ? "100%" : `${width}px`, height: autoSize ? "100%" : `${height}px` }}>
-        <div className="ms-content" style={{ width: "100%", height: "100%" }}>
+        <div className="ms-content" style={{
+          position: "relative",
+          left: direction === "x" && reservedArrowSize ? `${reservedArrowSize}px` : undefined,
+          top: direction === "y" && reservedArrowSize ? `${reservedArrowSize}px` : undefined,
+          width: direction === "x" && reservedArrowSize ? `calc(100% - ${reservedArrowSize * 2}px)` : "100%",
+          height: direction === "y" && reservedArrowSize ? `calc(100% - ${reservedArrowSize * 2}px)` : "100%",
+        }}>
           <div
             className="ms-viewport"
             tabIndex={0}
@@ -1414,12 +1427,12 @@ export function MorphScroll<Item extends IdentifiedItem>({
           </>
         )}
         {pageMode && controls?.arrows && (
-          <div className="ms-arrows" style={{ position: "absolute", left: direction === "x" ? "8px" : undefined, right: "8px", top: direction === "y" ? "8px" : undefined, bottom: "8px", display: "flex", flexDirection: direction === "y" ? "column" : reverseX ? "row-reverse" : "row", justifyContent: "space-between", pointerEvents: "none" }}>
-            <button type="button" className="ms-arrow" aria-label="Previous page" style={{ pointerEvents: "auto", width: arrowConfig?.size ? `${arrowConfig.size}px` : undefined, height: arrowConfig?.size ? `${arrowConfig.size}px` : undefined }} onClick={() => stepPage(-1, "arrows")}>
-              {arrowConfig ? <span className="ms-arrow-icon" style={{ display: "flex", transform: direction === "x" ? reverseX ? undefined : "scaleX(-1)" : "rotate(-90deg)" }}>{arrowConfig.element}</span> : direction === "x" ? reverseX ? "›" : "‹" : "↑"}
+          <div className="ms-arrows" style={{ position: "absolute", left: reservedArrowSize ? "0" : direction === "x" ? "8px" : undefined, right: reservedArrowSize ? "0" : "8px", top: reservedArrowSize ? "0" : direction === "y" ? "8px" : undefined, bottom: reservedArrowSize ? "0" : "8px", display: "flex", flexDirection: direction === "y" ? "column" : reverseX ? "row-reverse" : "row", justifyContent: "space-between", pointerEvents: "none" }}>
+            <button type="button" className="ms-arrow" aria-label="Previous page" style={arrowButtonStyle} onClick={() => stepPage(-1, "arrows")}>
+              {arrowConfig?.element ? <span className="ms-arrow-icon" style={{ display: "flex", transform: direction === "x" ? reverseX ? undefined : "scaleX(-1)" : "rotate(-90deg)" }}>{arrowConfig.element}</span> : direction === "x" ? reverseX ? "›" : "‹" : "↑"}
             </button>
-            <button type="button" className="ms-arrow" aria-label="Next page" style={{ pointerEvents: "auto", width: arrowConfig?.size ? `${arrowConfig.size}px` : undefined, height: arrowConfig?.size ? `${arrowConfig.size}px` : undefined }} onClick={() => stepPage(1, "arrows")}>
-              {arrowConfig ? <span className="ms-arrow-icon" style={{ display: "flex", transform: direction === "y" ? "rotate(90deg)" : reverseX ? "scaleX(-1)" : undefined }}>{arrowConfig.element}</span> : direction === "x" ? reverseX ? "‹" : "›" : "↓"}
+            <button type="button" className="ms-arrow" aria-label="Next page" style={arrowButtonStyle} onClick={() => stepPage(1, "arrows")}>
+              {arrowConfig?.element ? <span className="ms-arrow-icon" style={{ display: "flex", transform: direction === "y" ? "rotate(90deg)" : reverseX ? "scaleX(-1)" : undefined }}>{arrowConfig.element}</span> : direction === "x" ? reverseX ? "‹" : "›" : "↓"}
             </button>
           </div>
         )}

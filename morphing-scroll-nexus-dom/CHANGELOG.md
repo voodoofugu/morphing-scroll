@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reserve space for slider arrows with `controls.arrows.reserveSpace`, using
+  their size to recalculate viewport pages across resize and `fromRight`.
 - Support `controls.keys` pan, step, and focus modes with a configurable pan
   distance; ordinary scrolls now use the React default 40 px key step.
 - Move focus by cell geometry in fixed grids, including virtual objects and

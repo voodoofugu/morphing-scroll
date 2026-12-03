@@ -19,8 +19,9 @@ It is not a drop-in replacement for the React component.
    `controls={{ arrows: true }}`. For viewport-sized project slides, use
    `mode="sliderMenu"` and pass one JSX marker per slide in `controls.bar`.
    A custom thumb now works in scroll mode, and object sliders accept custom
-   page markers. Drag momentum, nested pointer gesture handoff, and arrow space
-   reservation are still pending.
+   page markers. `controls.arrows={{ size: 40, reserveSpace: true }}` leaves
+   strips beside a one-axis slider and reduces its viewport accordingly.
+   Drag momentum and nested pointer gesture handoff are still pending.
    `trackVisibility` and `edge={{ size }}` expose visibility variables for
    application CSS without imposing a default edge appearance.
    A `ref` now exposes one-axis scroll and focus commands; use
