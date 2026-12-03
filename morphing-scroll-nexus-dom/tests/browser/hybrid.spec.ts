@@ -1,0 +1,64 @@
+import { expect, test } from "@playwright/test";
+
+test("lays out a fixed hybrid grid and moves on both axes", async ({ page }) => {
+  await page.goto("./hybrid.html");
+  const root = page.locator("#grid");
+  const viewport = root.locator(".ms-viewport");
+  const wrapper = root.locator(".ms-objects-wrapper");
+  await expect(wrapper).toHaveCSS("width", "260px");
+  await expect(wrapper).toHaveCSS("height", "270px");
+  await expect(root.locator('[ms-child="6"]')).toHaveCSS("transform", "matrix(1, 0, 0, 1, 180, 70)");
+  await page.evaluate(() => (window as any).hybridGrid.current.scrollToObject("cell-11", { duration: 0 }));
+  await expect.poll(() => viewport.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([80, 150]);
+  await expect.poll(() => page.evaluate(() => (window as any).hybridPositions.at(-1))).toEqual([80, 150]);
+  await page.evaluate(() => (window as any).hybridGrid.current.scrollTo([0, 0], { duration: 0 }));
+  await root.locator('[ms-child="1"]').evaluate((element) => { (element as HTMLElement).tabIndex = -1; (element as HTMLElement).focus(); });
+  await page.keyboard.press("ArrowRight");
+  await expect(root.locator('[ms-child="2"]')).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(root.locator('[ms-child="3"]')).toBeFocused();
+  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBe(80);
+});
+
+test("uses one vertical line by default while retaining horizontal overflow", async ({ page }) => {
+  await page.goto("./hybrid.html");
+  const root = page.locator("#column");
+  await expect(root.locator(".ms-objects-wrapper")).toHaveCSS("width", "240px");
+  await expect(root.locator(".ms-objects-wrapper")).toHaveCSS("height", "270px");
+  await page.evaluate(() => (window as any).hybridColumn.current.scrollTo([60, 100], { duration: 0 }));
+  await expect.poll(() => root.locator(".ms-viewport").evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([60, 100]);
+});
+
+test("fills hybrid columns and drags both scroll axes", async ({ page }) => {
+  await page.goto("./hybrid.html");
+  const ordered = page.locator("#column-order");
+  await expect(ordered.locator(".ms-objects-wrapper")).toHaveCSS("width", "260px");
+  await expect(ordered.locator('[ms-child="3"]')).toHaveCSS("transform", "matrix(1, 0, 0, 1, 90, 0)");
+  const grid = page.locator("#grid .ms-viewport");
+  const box = await grid.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(box!.x + 100, box!.y + 70);
+  await page.mouse.down();
+  await page.mouse.move(box!.x + 40, box!.y + 20, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => grid.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([60, 50]);
+});
+
+test("keeps only intersecting cells in a two-axis virtual window", async ({ page }) => {
+  await page.goto("./hybrid.html");
+  const root = page.locator("#virtual");
+  const rows = root.locator(".ms-object-box");
+  await expect(rows).toHaveText(["Virtual 1", "Virtual 2", "Virtual 4", "Virtual 5"]);
+  const retained = await rows.last().elementHandle();
+  await page.evaluate(() => (window as any).hybridVirtual.current.scrollTo([80, 70], { duration: 0 }));
+  await expect(rows).toHaveText(["Virtual 5", "Virtual 6", "Virtual 8", "Virtual 9"]);
+  expect(await rows.first().evaluate((element, previous) => element === previous, retained)).toBe(true);
+});
+
+test("keeps visited hybrid cells mounted in lazy mode", async ({ page }) => {
+  await page.goto("./hybrid.html?lazy");
+  const rows = page.locator("#virtual .ms-object-box");
+  await expect(rows).toHaveCount(4);
+  await page.evaluate(() => (window as any).hybridVirtual.current.scrollTo([80, 70], { duration: 0 }));
+  await expect(rows).toHaveText(["Virtual 1", "Virtual 2", "Virtual 4", "Virtual 5", "Virtual 6", "Virtual 8", "Virtual 9"]);
+});
