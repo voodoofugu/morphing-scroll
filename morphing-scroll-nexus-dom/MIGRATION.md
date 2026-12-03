@@ -58,8 +58,10 @@ It is not a drop-in replacement for the React component.
    `render={{ mode: "virtual", deferLoadOnScroll: true }}` now holds new
    content until scrolling stops; `fallback` or `{ loading }` supplies its
    temporary node. In lazy mode, new rows wait without mounting a placeholder.
-   `objects.empty: "fallback"` now keeps an empty object's place and displays
-   `fallback.empty`; the `"clear"` mode that removes empty objects remains pending.
+   `objects.empty: "fallback"` keeps an empty object's place and displays
+   `fallback.empty`. `objects.empty: "clear"` removes empty fixed-size static
+   objects from a scroll layout, including virtual windows; live and measured
+   objects still require parity work.
 5. Review the [current limits](./README.md#current-limits) before moving a
    3.x use case that depends on controls, gestures, pages, or loops.
 

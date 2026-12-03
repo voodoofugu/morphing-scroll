@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Clear empty fixed-size static objects from one-axis scroll layouts and
+  virtual windows without remounting them repeatedly.
 - Show `fallback.empty` for objects with no element children under
   `objects.empty: "fallback"`, updating when static or live content changes.
 - Defer new virtual or lazy content until scroll idle with

@@ -54,7 +54,7 @@ type BaseProps = {
     lines?: number;
     order?: "row" | "column";
     align?: Align;
-    empty?: "fallback" | { mode: "fallback"; clickTrigger?: string | { selector: string; delay?: number } };
+    empty?: "clear" | "fallback" | { mode: "clear" | "fallback"; clickTrigger?: string | { selector: string; delay?: number } };
   };
   render?: "virtual" | "lazy" | { mode: "virtual" | "lazy"; rootMargin?: number; deferLoadOnScroll?: boolean };
   fallback?: Renderable | { loading?: Renderable; empty?: Renderable };
@@ -177,9 +177,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
   if (render && render !== "virtual" && render !== "lazy" && render.mode !== "virtual" && render.mode !== "lazy") {
     throw new Error('MorphScroll render mode must be "virtual" or "lazy".');
   }
-  if (objects?.empty && (typeof objects.empty === "string" ? objects.empty !== "fallback" : objects.empty.mode !== "fallback")) {
-    throw new Error('MorphScroll objects.empty currently supports "fallback" only.');
-  }
+  const emptyMode = typeof objects?.empty === "string" ? objects.empty : objects?.empty?.mode;
   const edgeOptions = edge && typeof edge === "object" && !Array.isArray(edge) &&
     !("kind" in edge) && !("get" in edge)
     ? edge as EdgeOptions : undefined;
@@ -208,6 +206,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
   const firstHeight = heightOption === "firstChild";
   const measured = firstWidth || firstHeight;
   const flowLayout = measured || (direction === "x" ? autoWidth || fullWidth : autoHeight || fullHeight);
+  if (emptyMode === "clear" && (liveItems || flowLayout || pageMode)) {
+    throw new Error('MorphScroll objects.empty "clear" currently requires fixed-size static objects in scroll mode.');
+  }
   const objectWidth = typeof widthOption === "number" ? widthOption : 0;
   const objectHeight = typeof heightOption === "number" ? heightOption : 0;
   const [gapX, gapY] = pair(objects?.gap ?? 0);
@@ -303,6 +304,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
     throw new Error("MorphScroll wrapper requires finite margins, non-negative minimum sizes, and valid alignment values.");
   }
   const items = liveItems ? [] : objectChildren(children);
+  const cleared = new Set<number>();
+  let activeIndices = items.map((_, index) => index);
+  let activeRanks = new Map(activeIndices.map((index, rank) => [index, rank]));
   if (markerConfig && Array.isArray(markerConfig.element) && markerConfig.element.length !== items.length) {
     throw new Error("MorphScroll slider requires one marker per page.");
   }
@@ -383,7 +387,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
   };
   let uniform = flowLayout
     ? { boxes: [] as ReturnType<typeof placeUniformObjects>, across: 1, along: 1, width: 0, height: 0 }
-    : uniformLayout(liveItems?.get().length ?? items.length, width, height);
+    : uniformLayout(liveItems?.get().length ?? activeIndices.length, width, height);
   let boxes = uniform.boxes;
   const reflowUniform = (count: number, viewportWidth: number, viewportHeight: number) => {
     if (flowLayout) return;
@@ -474,9 +478,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
     return list;
   };
   const visibleAt = (position: number, viewportSize: number): (string | number)[] => {
-    if (!windowed && !liveItems) return [];
+    if (!windowed && !liveItems && emptyMode !== "clear") return [];
     const list = liveItems ? liveList() : undefined;
-    const count = list?.length ?? items.length;
+    const count = list?.length ?? activeIndices.length;
     let indices: number[];
     if (windowed && !variableLayout && !flowLayout) {
       const firstBand = Math.max(0, Math.floor((position - rootMargin) / step));
@@ -496,13 +500,15 @@ export function MorphScroll<Item extends IdentifiedItem>({
         : [0, count];
       indices = Array.from({ length: Math.max(0, end - first) }, (_, offset) => first + offset);
     }
-    const visible = indices.map((index) => list ? list[index]!.id : index);
+    const visible = indices.map((index) => list ? list[index]!.id : activeIndices[index]!);
     if (renderMode !== "lazy") return visible;
     if (!deferLoadOnScroll || !scrolling) visible.forEach((id) => loaded.add(id));
     return list ? list.map((item) => item.id).filter((id) => loaded.has(id))
-      : items.map((_, index) => index).filter((index) => loaded.has(index));
+      : activeIndices.filter((index) => loaded.has(index));
   };
   let settleDeferred = () => {};
+  let clearEmptyObject = (_index: number) => {};
+  let clearFrame = 0;
 
   const local = store({
     state: {
@@ -522,6 +528,24 @@ export function MorphScroll<Item extends IdentifiedItem>({
       deferVersion: 0,
     },
     acts: ({ get, set }) => {
+      clearEmptyObject = (index) => {
+        if (cleared.has(index)) return;
+        cleared.add(index);
+        activeIndices = activeIndices.filter((value) => value !== index);
+        activeRanks = new Map(activeIndices.map((value, rank) => [value, rank]));
+        const metrics = get("metrics");
+        reflowUniform(activeIndices.length, metrics.viewportWidth || width, metrics.viewportHeight || height);
+        set({ layoutVersion: get("layoutVersion") + 1 });
+        if (viewport) {
+          updatePosition(viewport, get("visible"), reportPosition);
+          if (typeof requestAnimationFrame === "function") {
+            cancelAnimationFrame(clearFrame);
+            clearFrame = requestAnimationFrame(() => {
+              if (viewport) updatePosition(viewport, get("visible"), reportPosition);
+            });
+          }
+        } else set({ visible: visibleAt(0, direction === "x" ? width : height) });
+      };
       settleDeferred = () => {
         if (!viewport) return;
         updatePosition(viewport, get("visible"), reportPosition);
@@ -635,7 +659,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
         resizeViewport(width: number, height: number) {
           const metrics = get("metrics");
           if (width === metrics.viewportWidth && height === metrics.viewportHeight) return;
-          if (!flowLayout) reflowUniform(liveItems?.get().length ?? items.length, width, height);
+          if (!flowLayout) reflowUniform(liveItems?.get().length ?? activeIndices.length, width, height);
           set({ metrics: { ...metrics, viewportWidth: width, viewportHeight: height } });
           if (!flowLayout) set({ layoutVersion: get("layoutVersion") + 1 });
           if (!flowLayout && viewport) set({ visible: visibleAt(windowPosition(axisPosition(viewport)), direction === "x" ? width : height) });
@@ -807,7 +831,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     if (onRenderedKeysChange) {
       const keys = liveItems
         ? position.visible.map(String)
-        : (windowed ? position.visible : items.map((_, index) => index)).map((value) => {
+        : (windowed || emptyMode === "clear" ? position.visible : items.map((_, index) => index)).map((value) => {
             const item = items[Number(value)];
             return item && "key" in item && item.key !== undefined ? String(item.key) : String(value);
           });
@@ -850,6 +874,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     if (clearClickGuard !== undefined) clearTimeout(clearClickGuard);
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(pageFrame);
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(visibilityFrame);
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(clearFrame);
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(variableFrame);
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(commandFrame);
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(focusFrame);
@@ -951,8 +976,9 @@ export function MorphScroll<Item extends IdentifiedItem>({
         if (index < 0 && !liveItems) {
           index = items.findIndex((item) => "props" in item && item.props?.["ms-group"] === target);
         }
+        if (emptyMode === "clear") index = activeRanks.get(index) ?? -1;
       }
-      const count = liveItems ? liveList().length : items.length;
+      const count = liveItems ? liveList().length : activeIndices.length;
       if (index < 0 || index >= count) return;
       if (options?.reason) pendingNavigateReason = options.reason;
       const currentPosition = axisPosition(viewport);
@@ -998,7 +1024,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     moveFocus(side, options) {
       if (!viewport) return;
       if (flowLayout && (direction === "x" ? side === "top" || side === "bottom" : side === "left" || side === "right")) return;
-      const count = liveItems ? liveList().length : items.length;
+      const count = liveItems ? liveList().length : activeIndices.length;
       if (!count) return;
       const active = document.activeElement?.closest?.(".ms-object-box");
       const activeIndex = active && viewport.contains(active) ? Number(active.getAttribute("ms-child")) - 1 : -1;
@@ -1199,6 +1225,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
     emptyChecks.delete(id);
     if (!node) return;
     const check = () => {
+      if (!node.isConnected) return;
+      if (emptyMode === "clear") {
+        if (node.children.length === 0) clearEmptyObject(Number(id));
+        return;
+      }
       const placeholder = node.querySelector<HTMLElement>(":scope > .ms-empty-fallback");
       if (!placeholder) return;
       const empty = !Array.from(node.children).some((child) => child !== placeholder);
@@ -1218,6 +1249,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     const timer = setTimeout(() => { emptyTimers.delete(timer); emptyChecks.get(id)?.(); }, delay);
     emptyTimers.add(timer);
   };
+  const boxAt = (index: number) => boxes[activeRanks.get(index) ?? -1];
   const draw = (
     child: Renderable,
     index: number,
@@ -1229,7 +1261,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
     return (
       <div
         className="ms-object-box"
-        ms-child={index + 1}
+        ms-child={emptyMode === "clear" ? layoutVersion.map(() => (activeRanks.get(index) ?? -1) + 1) : index + 1}
         ms-wrap-id={objects?.empty ? String(index) : undefined}
         onClick={objects?.empty ? (event) => checkEmptyAfterClick(event, index) : undefined}
         ref={(node) => {
@@ -1277,12 +1309,12 @@ export function MorphScroll<Item extends IdentifiedItem>({
           width: firstWidth ? measuredWidth > 0 ? `${measuredWidth}px` : "max-content" : fullWidth ? direction === "x" ? `${viewportWidth}px` : "100%" : autoWidth ? "max-content" : `${objectWidth}px`,
           height: firstHeight ? measuredHeight > 0 ? `${measuredHeight}px` : "max-content" : fullHeight ? direction === "y" ? `${viewportHeight}px` : "100%" : autoHeight ? "max-content" : `${objectHeight}px`,
           flex: flowLayout ? "none" : undefined,
-          transform: boxes[index] ? `translate(${fromRight ? -boxes[index].left : boxes[index].left}px, ${boxes[index].top}px)` : undefined,
+          transform: boxAt(index) ? `translate(${fromRight ? -boxAt(index)!.left : boxAt(index)!.left}px, ${boxAt(index)!.top}px)` : undefined,
           scrollSnapAlign: snapAlign,
         }))}
       >
         {child}
-        {objects?.empty && <div className="ms-empty-fallback" hidden>{emptyFallback ?? index}</div>}
+        {emptyMode === "fallback" && <div className="ms-empty-fallback" hidden>{emptyFallback ?? index}</div>}
       </div>
     );
   };
@@ -1586,7 +1618,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
             >
               {liveItems
                 ? $.visible.each((id) => liveRow(id.get(), $.layoutVersion, acts.measureVariable, $.deferVersion))
-                : windowed
+                : windowed || emptyMode === "clear"
                 ? $.visible.each((index) => {
                     const position = Number(index.get());
                     const child = items[position];

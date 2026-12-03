@@ -87,6 +87,10 @@ With `objects.empty: "fallback"`, an object with no element children keeps
 its place and displays `fallback.empty`. A single fallback node serves both
 loading and empty states; named `empty` falls back to named `loading` when
 omitted. A changing object is checked again when its DOM children change.
+`objects.empty: "clear"` removes empty fixed-size static objects from the
+layout. With a virtual window, an object is checked when it first mounts;
+unvisited objects still occupy their estimated places. Measured sizes, live
+items, and slider modes do not support clearing yet.
 
 For page content with a natural height, omit `objects` and put one JSX object
 inside a parent with a defined size:
@@ -186,7 +190,7 @@ marker has `aria-current="page"`:
 | `objects.lines` | `number` | Maximum number of cells across the scroll axis for numeric object sizes. Without it, as many cells fit as the viewport allows. Use `1` for a single row or column. |
 | `objects.order` | `"row" \| "column"` | Fill rows or columns first. Default `"row"`. Numeric object sizes are required. |
 | `objects.align` | `"start" \| "center" \| "end"` | Align the incomplete final row or column. Numeric object sizes are required. |
-| `objects.empty` | `"fallback" \| { mode: "fallback"; clickTrigger?: string \| { selector: string; delay?: number } }` | Show `fallback.empty` inside an object with no element children. `clickTrigger` also checks after a matching click. `"clear"` is still pending. |
+| `objects.empty` | `"clear" \| "fallback" \| { mode: "clear" \| "fallback"; clickTrigger?: string \| { selector: string; delay?: number } }` | Show `fallback.empty` in place or remove an object with no element children. `clickTrigger` also checks after a matching click. Clearing currently requires fixed-size static objects in scroll mode. |
 | `items` | `LiveValue<readonly { id: string \| number }[]>` | Reactive list, used with `renderItem`. |
 | `renderItem` | `(item, index) => JSX` | Renders one live list item. |
 | `direction` | `"x" \| "y"` | Scroll axis. Default `"y"`. A vertical wheel moves an `x` scroll. |
