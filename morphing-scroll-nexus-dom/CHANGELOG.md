@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep both native scrollbars for `controls.bar: true` in fixed hybrid grids.
 - Apply wrapper margins, minimum size, and alignment in fixed hybrid grids,
   including right-origin virtual windows and object commands.
 - Render four independently enabled edges on fixed hybrid grids, including

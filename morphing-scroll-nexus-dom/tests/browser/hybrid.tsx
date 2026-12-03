@@ -109,5 +109,9 @@ createApp(<>
     wrapper={{ align: ["center", "center"] }} objects={{ size: [80, 60], lines: 1 }}>
     <div>Centered</div>
   </MorphScroll></div>
+  <div id="native-bars"><MorphScroll direction="hybrid" size={[180, 120]}
+    controls={{ bar: true }} objects={{ size: [80, 60], gap: 10, lines: 3 }}>
+    {Array.from({ length: 12 }, (_, index) => <div key={`native-${index + 1}`}>Native {index + 1}</div>)}
+  </MorphScroll></div>
 </>, "#app");
 Object.assign(window, { hybridGrid: grid, hybridColumn: column, hybridColumnOrder: columnOrder, hybridVirtual: virtual, hybridRight: right, hybridLive: live, hybridTracking: tracking, hybridWrapped: wrapped, hybridWrappedRight: wrappedRight, hybridPositions: positions });

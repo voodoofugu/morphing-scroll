@@ -68,7 +68,8 @@ It is not a drop-in replacement for the React component.
    for either collection. `trackVisibility` reports the lower visible fraction
    of the two axes and the clipped sides. `edge` renders four independently
    enabled sides. `wrapper` margins, minimum size, and alignment apply on both
-   axes. Hybrid sliders, measured items, and bars still need parity work.
+   axes. `controls.bar: true` keeps native scrollbars on both hybrid axes.
+   Hybrid sliders, measured items, and custom bars still need parity work.
    `render={{ mode: "virtual", deferLoadOnScroll: true }}` now holds new
    content until scrolling stops; `fallback` or `{ loading }` supplies its
    temporary node. In lazy mode, new rows wait without mounting a placeholder.

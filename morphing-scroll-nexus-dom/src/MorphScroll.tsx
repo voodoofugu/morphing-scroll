@@ -158,11 +158,11 @@ export function MorphScroll<Item extends IdentifiedItem>({
         keys: controlInput.includes("keys"), arrows: controlInput.includes("arrows") }
     : controlInput ?? {};
   if (direction === "hybrid" && (mode !== "scroll" ||
-      controls.bar || controls.arrows ||
+      controls.bar && controls.bar !== true || controls.arrows ||
       size === "auto" ||
       typeof objects?.size !== "number" &&
         (!Array.isArray(objects?.size) || objects.size.some((value) => typeof value !== "number")))) {
-    throw new Error('MorphScroll hybrid currently requires fixed-size objects in scroll mode without overlays.');
+    throw new Error('MorphScroll hybrid currently requires fixed-size objects in scroll mode without custom bars or arrows.');
   }
   const wheelEnabled = controls.wheel === undefined ? mode === "scroll" : Boolean(controls.wheel);
   const wheelConfig = typeof controls.wheel === "object" ? controls.wheel : undefined;

@@ -108,6 +108,7 @@ growing content independently on each axis.
 each clipped side on the object box.
 `edge` renders four independent sides; `fromRight` swaps the physical x edges.
 `wrapper` margins, minimum size, and alignment also work in fixed hybrid grids.
+`controls.bar: true` keeps native scrollbars on both axes.
 
 For page content with a natural height, omit `objects` and put one JSX object
 inside a parent with a defined size:
@@ -262,7 +263,7 @@ restored.
 `"firstChild"` is available only for static JSX children without windowed
 rendering. Object pages currently require it along the scroll axis. Hybrid
 supports fixed-size static or keyed live objects in scroll mode; measured
-hybrid objects, hybrid sliders, and bars remain pending.
+hybrid objects, hybrid sliders, and custom bars remain pending.
 Drag momentum, nested pointer gesture handoff, loops, and other 3.x controls
 are also pending. This version uses native browser scrolling beneath its
 optional custom bar.

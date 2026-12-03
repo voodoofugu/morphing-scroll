@@ -200,3 +200,12 @@ test("accounts for wrapper margins in hybrid commands and virtual windows", asyn
     return [box.left - viewport.left, box.top - viewport.top];
   })).toEqual([50, 30]);
 });
+
+test("keeps both native scrollbar axes with bar true", async ({ page }) => {
+  await page.goto("./hybrid.html");
+  const viewport = page.locator("#native-bars .ms-viewport");
+  await expect(viewport).toHaveCSS("overflow-x", "auto");
+  await expect(viewport).toHaveCSS("overflow-y", "auto");
+  await viewport.evaluate((element) => { element.scrollLeft = 80; element.scrollTop = 150; });
+  await expect.poll(() => viewport.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([80, 150]);
+});
