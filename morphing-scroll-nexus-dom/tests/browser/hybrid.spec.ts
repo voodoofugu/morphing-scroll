@@ -74,3 +74,32 @@ test("starts a hybrid grid at the right and keeps virtual windows in logical x",
   await expect.poll(() => viewport.evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([0, 140]);
   await expect(rows).toHaveText(["Right 8", "Right 9", "Right 11", "Right 12"]);
 });
+
+test("keeps keyed live hybrid cells through reorder and append", async ({ page }) => {
+  await page.goto("./hybrid.html");
+  const root = page.locator("#live");
+  const rows = root.locator(".ms-object-box");
+  const wrapper = root.locator(".ms-objects-wrapper");
+  await page.evaluate(() => (window as any).hybridLive.current.scrollTo([80, 70], { duration: 0 }));
+  await expect(rows).toHaveText(["live-5", "live-6", "live-8", "live-9"]);
+  const fifth = await rows.first().elementHandle();
+  await page.locator("#swap-live").click();
+  await expect(rows).toHaveText(["live-6", "live-5", "live-8", "live-9"]);
+  expect(await rows.nth(1).evaluate((element, previous) => element === previous, fifth)).toBe(true);
+  await page.locator("#append-live").click();
+  await expect(wrapper).toHaveCSS("height", "340px");
+  await page.evaluate(() => (window as any).hybridLive.current.scrollToObject("live-13", { duration: 0 }));
+  await expect(rows.last()).toHaveText("live-13");
+});
+
+test("closes both dimensions after clearing an empty hybrid cell", async ({ page }) => {
+  await page.goto("./hybrid.html");
+  for (const selector of ["#empty-grid", "#empty-live"]) {
+    const root = page.locator(selector);
+    const rows = root.locator(".ms-object-box");
+    await expect(rows).toHaveCount(4);
+    await expect(root.locator(".ms-objects-wrapper")).toHaveCSS("height", "130px");
+    await expect(rows.first()).toHaveAttribute("aria-setsize", "4");
+    await expect(rows.first()).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+  }
+});

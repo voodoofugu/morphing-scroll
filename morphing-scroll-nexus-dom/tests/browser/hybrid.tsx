@@ -1,4 +1,4 @@
-import { createApp } from "nexus-dom";
+import { component, createApp, store } from "nexus-dom";
 import { MorphScroll, type MorphScrollHandle } from "../../src/index.js";
 
 const grid = { current: null as MorphScrollHandle | null };
@@ -8,6 +8,31 @@ const virtual = { current: null as MorphScrollHandle | null };
 const right = { current: null as MorphScrollHandle | null };
 const positions: [number, number][] = [];
 const hybridRender = new URLSearchParams(location.search).has("lazy") ? "lazy" : "virtual";
+const liveModel = store({
+  state: { rows: Array.from({ length: 12 }, (_, index) => ({ id: `live-${index + 1}` })) },
+  acts: ({ list }) => ({
+    swapVisible: () => list("rows").move(4, 5),
+    append: () => list("rows").append({ id: "live-13" }),
+  }),
+});
+const live = { current: null as MorphScrollHandle | null };
+const LiveGrid = component(({ $, acts }) => <>
+  <button id="swap-live" onClick={acts.swapVisible}>Swap</button>
+  <button id="append-live" onClick={acts.append}>Append</button>
+  <div id="live"><MorphScroll ref={live} direction="hybrid" size={[180, 120]}
+    objects={{ size: [80, 60], gap: 10, lines: 3 }} render="virtual"
+    items={$.rows} renderItem={(item) => <div>{item.map((value) => value.id)}</div>} />
+  </div>
+</>, [liveModel]);
+const Empty = component(() => null);
+const emptyLiveModel = store({ state: { rows: [
+  { id: "blank", shown: false },
+  ...Array.from({ length: 4 }, (_, index) => ({ id: `survivor-${index + 1}`, shown: true })),
+] } });
+const EmptyLive = component(({ $ }) => <div id="empty-live"><MorphScroll direction="hybrid" size={[180, 120]}
+  objects={{ size: [80, 60], gap: 10, lines: 2, empty: "clear" }} render="virtual"
+  items={$.rows} renderItem={(item) => item.branch((value) => value.shown ? <div>{value.id}</div> : null)} />
+</div>, [emptyLiveModel]);
 createApp(<>
   <div id="grid"><MorphScroll ref={grid} direction="hybrid" size={[180, 120]}
     objects={{ size: [80, 60], gap: 10, lines: 3 }} controls={{ drag: true, keys: { mode: "focus" } }}
@@ -30,5 +55,12 @@ createApp(<>
     objects={{ size: [80, 60], gap: 10, lines: 3 }} render="virtual">
     {Array.from({ length: 12 }, (_, index) => <div key={`right-${index + 1}`}>Right {index + 1}</div>)}
   </MorphScroll></div>
+  <LiveGrid />
+  <div id="empty-grid"><MorphScroll direction="hybrid" size={[180, 120]}
+    objects={{ size: [80, 60], gap: 10, lines: 2, empty: "clear" }} render="virtual">
+    <Empty key="empty" />
+    {Array.from({ length: 4 }, (_, index) => <div key={`survivor-${index + 1}`}>Survivor {index + 1}</div>)}
+  </MorphScroll></div>
+  <EmptyLive />
 </>, "#app");
-Object.assign(window, { hybridGrid: grid, hybridColumn: column, hybridColumnOrder: columnOrder, hybridVirtual: virtual, hybridRight: right, hybridPositions: positions });
+Object.assign(window, { hybridGrid: grid, hybridColumn: column, hybridColumnOrder: columnOrder, hybridVirtual: virtual, hybridRight: right, hybridLive: live, hybridPositions: positions });

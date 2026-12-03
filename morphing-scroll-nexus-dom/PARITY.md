@@ -14,16 +14,16 @@ version or publication status.
 | First-child sizing | Static one-axis sliders work | Virtual and reactive collections |
 | Wrapper | One-axis `margin`, `minSize`, and `align` work with fixed, virtual, and page layouts | Hybrid and remaining layout combinations |
 | Viewport and object pages | One-axis page model works | Hybrid pairs and variable-size object pages |
-| Direction and origin | `x`, `y`, one-axis `fromRight`, and fixed-size static hybrid scroll grids with `fromRight` work | Measured/live hybrid layouts, hybrid sliders and remaining right-origin interactions |
+| Direction and origin | `x`, `y`, one-axis `fromRight`, and fixed-size static/live hybrid scroll grids with `fromRight` work | Measured hybrid layouts, hybrid sliders and remaining right-origin interactions |
 | Position policies | Initial pixel/end position and one-axis `stickToEnd` work | `loop`; hybrid axis pairs |
-| Render windows | Fixed-size and keyed measured one-axis windows in `virtual` and `lazy` modes, plus fixed-size static hybrid windows; `deferLoadOnScroll` holds new content until idle, with loading fallback in virtual mode; scroll windows expose list roles and ARIA positions | Further layout modes |
+| Render windows | Fixed-size and keyed measured one-axis windows in `virtual` and `lazy` modes, plus fixed-size static/live hybrid windows; `deferLoadOnScroll` holds new content until idle, with loading fallback in virtual mode; scroll windows expose list roles and ARIA positions | Further layout modes |
 | Inputs | Wheel, mouse/pen drag, and `controls.keys` pan/step/focus modes work on one axis; nested native overflow gets wheel priority and disabled wheel control leaves commands available | Touch gesture ownership, momentum, nested pointer handoff, hybrid wheel direction modes |
 | Bars and arrows | Native `bar: true`, custom thumb, page markers with `bar.maxItems`, one-axis `bar.reverse` and `bar.showOnHover`, pointer drag on `slider` bars, direct or configured arrow content, and `arrows.reserveSpace` work | Remaining bar settings and touch gesture coverage |
 | Edges and visibility | One-axis edge content, orientation, thickness, disabled class, and CSS visibility signals work | Hybrid behavior and remaining visibility combinations |
 | Events | Position, scrolling activity, rendered-key, and one-axis page navigation callbacks work | Overscroll; navigation for all command and gesture paths |
 | Commands | Public `ref` handle supports `scrollTo`, `scrollToObject`, `step`, `pan`, and one-axis `moveFocus`; fixed grid focus follows geometry, including virtual objects and `fromRight` | Hybrid target pairs, mixed-size focus, command navigation events |
 | Drag integrations | Content and thumb drag work | `autoScrollOnDrag`, custom drag handoff |
-| Async content | Deferred loading and `fallback.loading` for one-axis virtual windows; `fallback.empty` and clearing for empty static/live scroll objects | `suspending`, empty clearing in slider/first-child layouts, other async paths |
+| Async content | Deferred loading and `fallback.loading` for one-axis virtual windows; `fallback.empty` and clearing for empty static/live scroll objects, including fixed hybrid grids | `suspending`, empty clearing in slider/first-child layouts, other async paths |
 | Trackers | Resize and intersection observers work | Match all 3.x style/measurement cases |
 
 The browser playground and tests use the sibling local `nexus-dom` checkout.

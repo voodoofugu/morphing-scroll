@@ -100,7 +100,8 @@ For a fixed two-axis grid, set `direction="hybrid"` and numeric `objects.size`.
 `objects.lines` sets the exact number of columns with row order or rows with
 column order; it defaults to one. Both axes accept native scrolling, mouse or
 pen drag, keyboard focus, and `ref` commands. Virtual windows intersect both
-viewport axes.
+viewport axes. Static children and keyed `items` can use `render="virtual"` or
+`"lazy"`; `objects.empty: "clear"` closes gaps after empty cells.
 
 For page content with a natural height, omit `objects` and put one JSX object
 inside a parent with a defined size:
@@ -203,7 +204,7 @@ marker has `aria-current="page"`:
 | `objects.empty` | `"clear" \| "fallback" \| { mode: "clear" \| "fallback"; clickTrigger?: string \| { selector: string; delay?: number } }` | Show `fallback.empty` in place or remove an object with no element children. `clickTrigger` also checks after a matching click. Clearing works in scroll mode without `"firstChild"` sizing. |
 | `items` | `LiveValue<readonly { id: string \| number }[]>` | Reactive list, used with `renderItem`. |
 | `renderItem` | `(item, index) => JSX` | Renders one live list item. |
-| `direction` | `"x" \| "y" \| "hybrid"` | Scroll axis. Default `"y"`. A vertical wheel moves an `x` scroll. Hybrid currently supports fixed-size static scroll objects, with optional virtual or lazy windows. |
+| `direction` | `"x" \| "y" \| "hybrid"` | Scroll axis. Default `"y"`. A vertical wheel moves an `x` scroll. Hybrid currently supports fixed-size static and keyed live scroll objects, with optional virtual or lazy windows. |
 | `fromRight` | `boolean` | Put the first horizontal object at the right and read the list leftward, including in fixed hybrid grids. Logical x positions still start at `0`; the viewport's physical `scrollLeft` remains left-based. In vertical mode, align a narrow object column and its bar to the right and left edges respectively. |
 | `mode` | `"scroll" \| "slider" \| "sliderMenu"` | Default `"scroll"`. Slider modes use viewport pages unless `pages` selects objects. |
 | `pages` | `"viewport" \| "object" \| { basis: "viewport" \| "object"; align?: "start" \| "center" \| "end" }` | Page stops for slider modes. Object pages require static, first-child-measured objects. |
@@ -254,8 +255,8 @@ restored.
 
 `"firstChild"` is available only for static JSX children without windowed
 rendering. Object pages currently require it along the scroll axis. Hybrid
-supports fixed-size static objects in scroll mode; measured or live hybrid
-objects, hybrid sliders, bars, and edges remain pending.
+supports fixed-size static or keyed live objects in scroll mode; measured
+hybrid objects, hybrid sliders, bars, and edges remain pending.
 Drag momentum, nested pointer gesture handoff, loops, and other 3.x controls
 are also pending. This version uses native browser scrolling beneath its
 optional custom bar.

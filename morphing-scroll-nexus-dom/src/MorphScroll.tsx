@@ -157,13 +157,13 @@ export function MorphScroll<Item extends IdentifiedItem>({
     ? { wheel: controlInput.includes("wheel"), drag: controlInput.includes("drag"),
         keys: controlInput.includes("keys"), arrows: controlInput.includes("arrows") }
     : controlInput ?? {};
-  if (direction === "hybrid" && (mode !== "scroll" || liveItems ||
-      wrapper || edge || trackVisibility || stickToEnd || objects?.empty || controls.bar || controls.arrows ||
+  if (direction === "hybrid" && (mode !== "scroll" ||
+      wrapper || edge || trackVisibility || stickToEnd || controls.bar || controls.arrows ||
       typeof controls.wheel === "object" ||
       size === "auto" || (Array.isArray(initialPosition) ? initialPosition.includes("end") : initialPosition === "end") ||
       typeof objects?.size !== "number" &&
         (!Array.isArray(objects?.size) || objects.size.some((value) => typeof value !== "number")))) {
-    throw new Error('MorphScroll hybrid currently requires fixed-size static objects in scroll mode without overlays or configured wheel direction.');
+    throw new Error('MorphScroll hybrid currently requires fixed-size objects in scroll mode without overlays or configured wheel direction.');
   }
   const wheelEnabled = controls.wheel === undefined ? mode === "scroll" : Boolean(controls.wheel);
   const keysEnabled = controlInput === undefined || Boolean(controls.keys);
@@ -1320,6 +1320,18 @@ export function MorphScroll<Item extends IdentifiedItem>({
     measure: (width: number, height: number) => void,
     measureVariable: (id: string | number, size: number) => void,
   ) => {
+    const positionStyle = ({ firstWidth: measuredWidth, firstHeight: measuredHeight, viewportWidth, viewportHeight }: Metrics) => {
+      const box = boxAt(index);
+      return {
+        position: flowLayout ? "relative" : "absolute",
+        right: fromRight && !flowLayout ? "0" : undefined,
+        width: firstWidth ? measuredWidth > 0 ? `${measuredWidth}px` : "max-content" : fullWidth ? direction === "x" ? `${viewportWidth}px` : "100%" : autoWidth ? "max-content" : `${objectWidth}px`,
+        height: firstHeight ? measuredHeight > 0 ? `${measuredHeight}px` : "max-content" : fullHeight ? direction === "y" ? `${viewportHeight}px` : "100%" : autoHeight ? "max-content" : `${objectHeight}px`,
+        flex: flowLayout ? "none" : undefined,
+        transform: box ? `translate(${fromRight ? -box.left : box.left}px, ${box.top}px)` : undefined,
+        scrollSnapAlign: snapAlign,
+      };
+    };
     return (
       <div
         className="ms-object-box"
@@ -1368,15 +1380,7 @@ export function MorphScroll<Item extends IdentifiedItem>({
           width: fullWidth ? "100%" : autoWidth ? "max-content" : `${objectWidth}px`,
           height: fullHeight ? "100%" : autoHeight ? "max-content" : `${objectHeight}px`,
           transform: direction === "x" ? `translate(${(reverseX ? -1 : 1) * (variableLayout?.offset(activeRanks.get(index) ?? 0) ?? 0)}px, 0px)` : `translate(0px, ${variableLayout?.offset(activeRanks.get(index) ?? 0) ?? 0}px)`,
-        })) : metrics.map(({ firstWidth: measuredWidth, firstHeight: measuredHeight, viewportWidth, viewportHeight }) => ({
-          position: flowLayout ? "relative" : "absolute",
-          right: fromRight && !flowLayout ? "0" : undefined,
-          width: firstWidth ? measuredWidth > 0 ? `${measuredWidth}px` : "max-content" : fullWidth ? direction === "x" ? `${viewportWidth}px` : "100%" : autoWidth ? "max-content" : `${objectWidth}px`,
-          height: firstHeight ? measuredHeight > 0 ? `${measuredHeight}px` : "max-content" : fullHeight ? direction === "y" ? `${viewportHeight}px` : "100%" : autoHeight ? "max-content" : `${objectHeight}px`,
-          flex: flowLayout ? "none" : undefined,
-          transform: boxAt(index) ? `translate(${fromRight ? -boxAt(index)!.left : boxAt(index)!.left}px, ${boxAt(index)!.top}px)` : undefined,
-          scrollSnapAlign: snapAlign,
-        }))}
+        })) : emptyMode === "clear" ? layoutVersion.map(() => positionStyle(metrics.get())) : metrics.map(positionStyle)}
       >
         {child}
         {emptyMode === "fallback" && <div className="ms-empty-fallback" hidden>{emptyFallback ?? index}</div>}

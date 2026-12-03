@@ -60,10 +60,10 @@ It is not a drop-in replacement for the React component.
    React version. Set `objects.lines: 1` for a single row or column; use
    `objects.order` and `objects.align` for placement of a fixed-size grid.
    Mixed-size grids still need parity work.
-   A fixed-size static grid can now use `direction="hybrid"` in scroll mode.
+   A fixed-size static or keyed live grid can now use `direction="hybrid"` in scroll mode.
    `objects.lines` fixes its column or row count, and virtual windows follow
-   both axes, including a right origin. Hybrid sliders, live items, and overlays still need
-   parity work.
+   both axes, including a right origin. `objects.empty: "clear"` closes gaps
+   for either collection. Hybrid sliders, measured items, and overlays still need parity work.
    `render={{ mode: "virtual", deferLoadOnScroll: true }}` now holds new
    content until scrolling stops; `fallback` or `{ loading }` supplies its
    temporary node. In lazy mode, new rows wait without mounting a placeholder.
