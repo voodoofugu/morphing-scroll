@@ -384,9 +384,9 @@
   z-index: 3;
   width: 100%;
   margin-top: auto;
-  border-top: 1px solid var(--line-soft);
-  background: var(--bg);
-  color: var(--ink-faint);
+  border-top: 1px solid color-mix(in srgb, white 12%, transparent);
+  background: #222d38;
+  color: #98a7b6;
   font-family: var(--mono);
   font-size: 11px;
 }
@@ -413,7 +413,7 @@
 
 .site-footer a {
   background: linear-gradient(currentColor, currentColor) left bottom / 0 1px no-repeat;
-  color: var(--ink-soft);
+  color: #d3dce5;
   text-decoration: none;
   transition:
     color 160ms ease,
@@ -422,7 +422,7 @@
 .site-footer a:hover,
 .site-footer a:focus-visible {
   background-size: 100% 1px;
-  color: var(--accent-ink);
+  color: color-mix(in srgb, var(--accent) 60%, white);
 }
 .site-footer a::after { content: "↗" / ""; margin-left: 4px; }
 
