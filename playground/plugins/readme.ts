@@ -39,7 +39,7 @@ export type ReadmeNode = {
 export type ReadmeSection = { title: string; body: string };
 
 export type Readme = {
-  /** разделы до API: About, Playground, Installation */
+  /** разделы до API: About, Installation */
   sections: ReadmeSection[];
   /** компоненты с их пропсами */
   api: ReadmeNode[];
@@ -47,6 +47,9 @@ export type Readme = {
 
 const GROUP = /###### \*\*— (.+?) —\*\*/g;
 const HEADING = /^### 〈 (.+?) 〉\s*$/gm;
+
+/** README-only navigation and links to the site itself are omitted on the site. */
+const SKIP = new Set(["Table of contents", "Documentation"]);
 
 const stripTags = (html: string) => html.replace(/<[^>]+>/g, "").trim();
 
@@ -93,7 +96,7 @@ export function parseReadme(text: string): Readme {
     const body = text.slice(start, end).replace(/<h2><\/h2>\s*$/, "").trim();
 
     if (heading[1] === "API") apiText = body;
-    else if (heading[1] !== "Table of contents") sections.push({ title: heading[1], body });
+    else if (!SKIP.has(heading[1])) sections.push({ title: heading[1], body });
   });
 
   const root: Open = {

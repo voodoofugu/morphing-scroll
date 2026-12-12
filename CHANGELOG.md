@@ -1,3 +1,11 @@
+## [Unreleased]
+
+### Changed
+
+- Standardize the README introduction as `About` followed by `Documentation`.
+  The documentation site omits that README-only section while retaining its
+  Playground guidance on GitHub and npm.
+
 ## [3.4.0] - 2026-11-14
 
 ### Added

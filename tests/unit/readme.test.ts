@@ -38,6 +38,9 @@ const covered = (path: string) => {
 
 describe("README и типы описывают одни и те же пропсы", () => {
   it("README разбирается на компоненты и пропсы", () => {
+    expect(readme.sections.map((section) => section.title)).not.toContain(
+      "Documentation",
+    );
     expect(readme.api.map((node) => node.name)).toEqual([
       "MorphScroll",
       "ResizeTracker",

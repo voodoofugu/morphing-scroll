@@ -5,7 +5,7 @@
 ### 〈 Table of contents 〉
 
 - [About](#-about-)
-- [Playground](#-playground-)
+- [Documentation](#-documentation-)
 - [Installation](#-installation-)
 - [API](#-api-)
 - [License](#-license-)
@@ -24,7 +24,7 @@ The library includes optimizations for large lists, improving performance and ov
 
 <h2></h2>
 
-### 〈 Playground 〉
+### 〈 Documentation 〉
 
 [**The documentation**](https://voodoofugu.github.io/morphing-scroll/) holds everything below, prop by prop, with a live example where one helps — and the [**Playground**](https://voodoofugu.github.io/morphing-scroll/playground/) is a click away from it: a dashboard where every prop is a card. Turn them, watch the scroll change, then take the JSX it writes for you. Rest on a prop name and its description comes up — the same one your editor shows, read straight from the types.
 
