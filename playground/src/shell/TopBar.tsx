@@ -1,6 +1,6 @@
 import React from "react";
 
-import logo from "@morphing-scroll/src/assets/morphing-scroll.svg";
+import logo from "@morphing-scroll/src/assets/morphing-scroll-logo.svg";
 import packageInfo from "../../../package.json";
 
 import type { Theme } from "../dashboard/settings";
