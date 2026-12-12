@@ -2,17 +2,17 @@
 
 <h2></h2>
 
-### 〈 Table of contents 〉
+### Table of contents
 
-- [About](#-about-)
-- [Documentation](#-documentation-)
-- [Installation](#-installation-)
-- [API](#-api-)
-- [License](#-license-)
+- [About](#about)
+- [Documentation](#documentation)
+- [Installation](#installation)
+- [API](#api)
+- [License](#license)
 
 <h2></h2>
 
-### 〈 About 〉
+### About
 
 `morphing-scroll` is a `React` library designed to overcome common limitations of native browser scrolling, including:
 
@@ -24,7 +24,7 @@ The library includes optimizations for large lists, improving performance and ov
 
 <h2></h2>
 
-### 〈 Documentation 〉
+### Documentation
 
 [**The documentation**](https://voodoofugu.github.io/morphing-scroll/) holds everything below, prop by prop, with a live example where one helps — and the [**Playground**](https://voodoofugu.github.io/morphing-scroll/playground/) is a click away from it: a dashboard where every prop is a card. Turn them, watch the scroll change, then take the JSX it writes for you. Rest on a prop name and its description comes up — the same one your editor shows, read straight from the types.
 
@@ -32,7 +32,7 @@ The library styles only what it cannot work without, inline and no further: size
 
 <h2></h2>
 
-### 〈 Installation 〉
+### Installation
 
 To install the library, use the following command:
 
@@ -68,7 +68,7 @@ Start using the `MorphScroll` component by defining the required `size` prop. Fo
 
 <h2></h2>
 
-### 〈 API 〉
+### API
 
 <ul><div>
 
@@ -2243,6 +2243,6 @@ callback function that is called when the observed element enters or leaves the 
 
 <h2></h2>
 
-### 〈 License 〉
+### License
 
 - [MIT](./publish/LICENSE)

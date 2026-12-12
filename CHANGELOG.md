@@ -1,9 +1,9 @@
-## [Unreleased]
+## [3.4.1] - 2026-12-12
 
 ### Changed
 
-- Standardize the README introduction as `About` followed by `Documentation`.
-  The documentation site omits that README-only section while retaining its
+- Standardize README headings and place `Documentation` after `About`. The
+  documentation site omits that README-only section while retaining its
   Playground guidance on GitHub and npm.
 
 ## [3.4.0] - 2026-11-14

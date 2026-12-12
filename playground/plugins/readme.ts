@@ -46,7 +46,7 @@ export type Readme = {
 };
 
 const GROUP = /###### \*\*— (.+?) —\*\*/g;
-const HEADING = /^### 〈 (.+?) 〉\s*$/gm;
+const HEADING = /^### (.+?)\s*$/gm;
 
 /** README-only navigation and links to the site itself are omitted on the site. */
 const SKIP = new Set(["Table of contents", "Documentation"]);
